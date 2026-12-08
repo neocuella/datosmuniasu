@@ -1,0 +1,32 @@
+{
+  "name": "cuantospioson",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "¿Cuántos trabajan en la Muni de Asunción? La planilla de la Municipalidad de Asunción, persona por persona, parada en la cancha del Defensores del Chaco.",
+  "homepage": "https://datosmuniasu.rickovelar.com/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/neocuella/datosmuniasu.git"
+  },
+  "bugs": {
+    "url": "https://github.com/neocuella/datosmuniasu/issues"
+  },
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --port 4174 --strictPort",
+    "deploy": "vite build && cf deploy ./dist",
+    "data": ".venv/bin/python scripts/build_dataset.py"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "vite": "^8.3.7"
+  },
+  "engines": {
+    "node": ">=20.11"
+  }
+}

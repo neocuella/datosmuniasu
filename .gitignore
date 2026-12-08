@@ -1,0 +1,35 @@
+# Dependencias y lo que se arma
+node_modules/
+dist/
+.venv/
+__pycache__/
+*.pyc
+
+# Herramientas locales
+.DS_Store
+.claude/
+.vscode/
+.idea/
+*.log
+
+# Los PDF originales pesan ~240 MB: se bajan de nuevo con scripts/download_hesaka.py
+data/raw/mensual/
+data/raw/resumen_anual/
+data/raw/osm_barrio.json
+data/work/
+# copia de otro repo, usada solo para comparar
+data/external/
+
+# El CSV del visor trae la cédula de cada persona, y el visor solo ofrece el último mes: queda
+# únicamente en la máquina de quien lo bajó (hay que guardarlo aparte: no se puede volver a bajar)
+data/raw/visor/
+
+# CSV generados: pesan mucho y traen nombres y cédulas; se regeneran con scripts/
+data/planillas/
+data/resumen/
+
+# Capturas de trabajo; las del README van en docs/ con otro nombre
+docs/captura-*.jpg
+
+# Lo que arma el CLI de Cloudflare al publicar
+.cloudflare/

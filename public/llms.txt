@@ -1,0 +1,26 @@
+# ¿Cuántos trabajan en la Muni de Asunción?
+
+> Proyecto educativo: una visualización 3D de la planilla de salarios que la Municipalidad de Asunción (Paraguay) publica en su portal de datos abiertos HESAKA. Cada persona que cobra es un muñequito parado en la cancha del estadio Defensores del Chaco, mes por mes desde enero de 2018.
+
+Todo lo que muestra sale de los datos oficiales, salvo si cada persona es mujer u hombre: la planilla no lo dice y se estima por el nombre de pila, así que puede tener errores con una persona en particular. Los nombres son los que publica la Municipalidad; las cédulas no están en el sitio ni en sus datos. Los montos son guaraníes de cada año, sin descontar la inflación. Lo que "cobró" una persona en un mes es la suma de todas sus filas de la planilla (sueldo, bonificaciones, subsidios, extras); su vínculo, dependencia y cargo son los de las filas que más plata suman.
+
+El sitio tiene siete hojas para mirar la planilla: vínculo (nombrados, contratados, jornaleros…), sueldo, antigüedad, cargo, dependencia, mujeres y hombres, y "antes y ahora" (quién cobra más o menos que el mismo mes de otro año). También un buscador por nombre y la ficha de cada persona, con lo que cobró concepto por concepto. Todo se compara siempre contra el mismo mes de otro año.
+
+## Datos
+
+Todos los archivos son JSON. Una persona tiene el mismo índice en todos los meses.
+
+- [data/muni.json](data/muni.json): las personas (`nombres`; `sexo` estimado: 0 mujer, 1 hombre, -1 sin determinar; `ingreso`, el año de ingreso; `visto`, el último mes en que figura, como índice de `meta.meses`), las tablas de `vinculos`, `dependencias` y `cargos`, la planilla del último mes en `snap` (por persona: `pago` en guaraníes, -1 si ese mes no cobró, y `vinculo`, `dep` y `cargo` como índices de esas tablas), `serie` (cuántas personas cobraron y cuánto se pagó cada mes; `f` dice si sale de la planilla mensual o del resumen anual) y `anual` (los totales de cada año).
+- `data/meses/AAAA-MM.json`, por ejemplo [data/meses/2026-09.json](data/meses/2026-09.json): cada uno de los otros meses. `di` son los índices de las personas que cobraron (el primero entero, los demás como diferencia con el anterior) y `pago`, `vinculo`, `dep` y `cargo` van en ese mismo orden.
+- `data/desglose/AAAA-MM.json`, por ejemplo [data/desglose/2026-10.json](data/desglose/2026-10.json): lo que cobró cada persona ese mes, concepto por concepto (lo que muestra la ficha).
+
+## Fuentes
+
+- [HESAKA](https://www.asuncion.gov.py/hesaka): las planillas mensuales en PDF, una fila por concepto pagado a cada persona.
+- [Visor de HESAKA](https://hesaka.asuncion.gov.py): el último mes publicado, para buscar y bajar en CSV.
+- [Resumen de salarios anual](https://www.asuncion.gov.py/hesaka/resumen-de-salarios-anual): un PDF por año, por cédula y concepto, sin nombres; es lo único que hay de los años anteriores a 2018.
+- [OpenStreetMap](https://www.openstreetmap.org/copyright): el contorno del estadio y el barrio de alrededor (© colaboradores de OpenStreetMap, ODbL).
+
+## Opcional
+
+- El código es abierto, con licencia MIT. Los PDF del portal no dejan copiar el texto: los scripts reconocen cada letra por el dibujo de su contorno y verifican los totales contra el resumen anual.

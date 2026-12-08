@@ -1,0 +1,9 @@
+id,valor,unidad,descripcion_es,fuente,url,consultado
+defensores_capacidad,35251,butacas,"Capacidad del estadio Defensores del Chaco: suma de plateas, VIP, preferencias y las dos graderías","Infografía de prensa con la capacidad por sector (sin fecha ni medio identificados)",,2026-12-07
+defensores_plateas,10056,butacas,"Plateas","Infografía de prensa con la capacidad por sector (sin fecha ni medio identificados)",,2026-12-07
+defensores_vip,1358,butacas,"VIP Albirroja, adelante de la platea","Infografía de prensa con la capacidad por sector (sin fecha ni medio identificados)",,2026-12-07
+defensores_preferencias,10896,butacas,"Preferencias A a E","Infografía de prensa con la capacidad por sector (sin fecha ni medio identificados)",,2026-12-07
+defensores_graderia_norte,6472,butacas,"Gradería norte","Infografía de prensa con la capacidad por sector (sin fecha ni medio identificados)",,2026-12-07
+defensores_graderia_sur,6469,butacas,"Gradería sur","Infografía de prensa con la capacidad por sector (sin fecha ni medio identificados)",,2026-12-07
+cancha_largo,105,metros,Largo del campo de juego del Defensores del Chaco,Wikipedia: Estadio Defensores del Chaco,https://es.wikipedia.org/wiki/Estadio_Defensores_del_Chaco,2026-12-07
+cancha_ancho,68,metros,Ancho del campo de juego del Defensores del Chaco,Wikipedia: Estadio Defensores del Chaco,https://es.wikipedia.org/wiki/Estadio_Defensores_del_Chaco,2026-12-07

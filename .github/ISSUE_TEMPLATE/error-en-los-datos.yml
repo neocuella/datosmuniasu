@@ -1,0 +1,55 @@
+name: Error en los datos
+description: Un monto, un cargo o un nombre que no coincide con la planilla oficial, o una persona mal estimada como mujer u hombre.
+title: "[Datos] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        El sitio muestra lo que publica la Municipalidad de Asunción en HESAKA, **salvo mujer u hombre**: la planilla no lo dice y se estima por el nombre de pila, así que ahí puede haber errores.
+
+        Si el sitio coincide con la planilla oficial pero la planilla oficial está mal, eso se le pide a la Municipalidad.
+
+        Los issues son públicos: no pongas cédulas ni otros datos personales.
+  - type: dropdown
+    id: tipo
+    attributes:
+      label: ¿Qué está mal?
+      options:
+        - Mujer u hombre mal estimado
+        - Un monto
+        - El vínculo, el cargo o la dependencia
+        - Un nombre mal escrito
+        - Un total o una cantidad de personas
+        - Otra cosa
+    validations:
+      required: true
+  - type: input
+    id: mes
+    attributes:
+      label: ¿En qué mes?
+      placeholder: "Ej.: octubre de 2026"
+    validations:
+      required: false
+  - type: input
+    id: nombre
+    attributes:
+      label: Nombre, como figura en la planilla
+      description: Si es sobre una persona. Para mujer u hombre alcanza con el nombre de pila. Nunca la cédula.
+      placeholder: "Ej.: PEREZ, MARIA"
+    validations:
+      required: false
+  - type: textarea
+    id: detalle
+    attributes:
+      label: ¿Qué dice el sitio y qué debería decir?
+    validations:
+      required: true
+  - type: input
+    id: fuente
+    attributes:
+      label: ¿De dónde sale el dato correcto?
+      description: Opcional.
+      placeholder: "Ej.: la planilla de octubre de 2026 en HESAKA, página 12"
+    validations:
+      required: false

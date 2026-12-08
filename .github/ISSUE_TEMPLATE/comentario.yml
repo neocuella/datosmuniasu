@@ -1,0 +1,42 @@
+name: Comentario o idea
+description: Contanos qué te pareció, qué no se entiende o qué te gustaría ver en el sitio.
+title: "[Comentario] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ¡Gracias por escribir! Este es un proyecto educativo hecho con la planilla de salarios que la Municipalidad de Asunción publica en HESAKA.
+
+        Los issues son públicos: no pongas cédulas, teléfonos ni otros datos personales.
+  - type: textarea
+    id: comentario
+    attributes:
+      label: Tu comentario
+      placeholder: Qué viste, qué no se entiende, qué agregarías…
+    validations:
+      required: true
+  - type: dropdown
+    id: hoja
+    attributes:
+      label: ¿Sobre qué parte del sitio?
+      options:
+        - En general
+        - Vínculo
+        - Sueldo
+        - Antigüedad
+        - Cargo
+        - Dependencia
+        - Mujeres y hombres
+        - Antes y ahora
+        - El buscador o la ficha de una persona
+        - La cancha, la gradería o el estadio
+    validations:
+      required: false
+  - type: input
+    id: dispositivo
+    attributes:
+      label: Dispositivo y navegador
+      description: Opcional, sirve si algo se ve mal.
+      placeholder: "Ej.: iPhone con Safari, computadora con Chrome"
+    validations:
+      required: false

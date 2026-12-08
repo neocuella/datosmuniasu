@@ -1,0 +1,6 @@
+# Encabezados para Cloudflare (Workers con archivos estáticos; Netlify y Cloudflare Pages leen lo mismo).
+# Lo de /assets/ lleva una huella en el nombre (por ejemplo index-DvqV5nH5.js): cuando cambia, cambia el nombre.
+# Así el navegador lo puede guardar un año sin volver a preguntar. El resto (la página, los datos de
+# cada mes) se sigue preguntando en cada visita, porque cambia sin cambiar de nombre.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

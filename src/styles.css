@@ -1,0 +1,1883 @@
+/* ¿Cuántos pio son? — papel, tinta y una planilla. Hermano de ¿Cuánto pio vale? */
+
+@font-face {
+  font-family: 'Geist';
+  src: url('./fonts/Geist-Variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  --sky: #ebe6db; /* = FONDO en src/scene/barrio.js */
+  --sky-noche: #172033; /* = NOCHE.fondo en src/scene/noche.js */
+  --paper: #ffffff;
+  --ink: #17161c;
+  --ink-2: #4a4650;
+  --muted: #6b6570;
+  --accent: #ff4f1f;
+  --accent-ink: #b8340c;
+  --amarillo: #fdfc55; /* lo elegido: el año, el mes, la hoja, cancha o gradería, el grupo de la tabla */
+  --amarillo-claro: color-mix(in srgb, var(--amarillo) 28%, #fff); /* lo que se señala con el mouse */
+  --rejilla: var(--ink); /* las líneas de la tarjeta y de los controles de abajo */
+  --rejilla-w: 2px;
+  --raya: rgba(23, 22, 28, 0.14); /* entre los resultados del buscador */
+  --rule: rgba(59, 58, 64, 0.5);
+  --rule-strong: #3b3a40;
+  --grid: #d9dde2; /* la grilla de la planilla */
+  --head: #eef0f2; /* cabeceras de fila y columna */
+  --sel: #1f7a45; /* la celda elegida */
+  --sel-bg: #e7f4ea;
+  --note: #fff8c9;
+  --font: 'Geist', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --gap: 16px;
+  --sombra: 0 24px 56px -30px rgba(23, 22, 28, 0.55), 0 2px 10px -6px rgba(23, 22, 28, 0.22);
+  --tinte: rgba(23, 22, 28, 0.055); /* fondo de lo que se puede tocar */
+  --tinte-2: rgba(23, 22, 28, 0.1);
+  --linea: rgba(23, 22, 28, 0.08);
+  --r: 22px;
+  --panel-w: 416px;
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--sky);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 1.45;
+  overflow: hidden;
+  -webkit-text-size-adjust: 100%;
+}
+
+p,
+h1,
+h2 {
+  margin: 0;
+}
+
+button,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.app {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  /* es una maqueta, no una página: con el dedo no se agranda la página entera (pellizcar o tocar dos
+     veces), solo la maqueta, que tiene sus propios gestos. Lo que se corre de costado o para abajo
+     (las filas de años y hojas, la tabla, el texto de "Sobre los datos") sigue corriendo */
+  touch-action: pan-x pan-y;
+  /* y apretar un rato sobre la maqueta no selecciona toda la página ni abre el menú del sistema */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+/* lo que sí se puede copiar: el buscador y el texto de "Sobre los datos" */
+.app input,
+.about-inner {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
+#scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+#scene:active {
+  cursor: grabbing;
+}
+/* con la barra espaciadora: arrastrar mueve la maqueta en vez de girarla */
+#scene.mover {
+  cursor: move;
+}
+
+
+/* ---------- botones ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 20px;
+  border: 1px solid rgba(23, 22, 28, 0.14);
+  border-radius: 999px;
+  background: #fff;
+  font-weight: 700;
+  transition: background 0.15s ease, transform 0.12s ease;
+}
+.btn:hover {
+  background: #f3f2ee;
+}
+.btn:active {
+  transform: translateY(1px);
+}
+/* como lo elegido en los controles de abajo: línea negra y fondo amarillo */
+.btn-primary,
+.btn-primary:hover {
+  border: var(--rejilla-w) solid var(--rejilla);
+  border-radius: 0;
+  background: var(--amarillo);
+  color: var(--ink);
+}
+.btn-primary:hover {
+  background: color-mix(in srgb, var(--amarillo) 88%, var(--ink));
+}
+.btn-primary:disabled {
+  border-color: rgba(23, 22, 28, 0.3);
+  background: #fff;
+  color: var(--muted);
+  cursor: progress;
+}
+.btn-big {
+  padding: 15px 28px;
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+/* mientras baja la planilla, el botón de la portada se va llenando de amarillo hasta ser el de
+   entrar; antes de saber cuánto falta (todavía sin JavaScript), pasa una franja */
+.intro .btn-big {
+  min-width: 15.5em;
+}
+.intro .btn-big:disabled {
+  position: relative;
+  overflow: hidden;
+  border-color: var(--rejilla);
+  /* debajo, el amarillo del botón listo: al habilitarse no pasa por transparente */
+  background: linear-gradient(90deg, var(--amarillo) calc(var(--avance, 0) * 100%), #fff 0) var(--amarillo);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.intro .btn-big:disabled:not(.con-avance)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--amarillo) 80%, transparent), transparent);
+  transform: translateX(-100%);
+  animation: franja 1.3s ease-in-out infinite;
+}
+@keyframes franja {
+  to {
+    transform: translateX(100%);
+  }
+}
+.btn-small {
+  padding: 6px 12px;
+}
+.btn-icon {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  font-size: 1.3rem;
+  line-height: 1;
+}
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.icon-btn:hover {
+  background: var(--tinte);
+  color: var(--ink);
+}
+
+/* ---------- portada ---------- */
+/* título grande arriba, centrado; el estadio se encuadra en lo que queda debajo */
+.intro {
+  position: absolute;
+  inset: 0 0 auto;
+  pointer-events: none;
+  transition: opacity 0.45s ease, transform 0.45s ease;
+}
+.intro.fuera {
+  opacity: 0;
+  transform: translateY(-12px);
+}
+.intro-cabeza {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: clamp(28px, 7vh, 72px) clamp(16px, 5vw, 64px) clamp(18px, 3vh, 32px);
+  text-align: center;
+  /* el cielo de la escena se funde con el fondo del título */
+  background: linear-gradient(var(--sky) 72%, rgba(235, 230, 219, 0));
+}
+.intro-titulo {
+  max-width: 15ch;
+  font-size: clamp(2.3rem, 6.4vw, 4.6rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.02;
+  text-wrap: balance;
+}
+.intro-sub {
+  max-width: 34rem;
+  margin-top: clamp(12px, 2vh, 18px);
+  font-size: clamp(1.02rem, 1.6vw, 1.2rem);
+  line-height: 1.4;
+  color: var(--muted);
+  text-wrap: balance;
+}
+.intro-accion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px 18px;
+  margin-top: clamp(18px, 3vh, 28px);
+}
+.intro-src {
+  max-width: 22rem;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  text-align: left;
+  color: var(--muted);
+}
+.intro-src a {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* de noche (la portada arranca así): el título en claro sobre el cielo oscuro de la escena */
+[data-hora='noche'] body {
+  background: var(--sky-noche);
+}
+[data-hora='noche'] .intro-cabeza {
+  background: linear-gradient(var(--sky-noche) 72%, rgba(23, 32, 51, 0));
+  color: #fff;
+}
+[data-hora='noche'] .intro-sub,
+[data-hora='noche'] .intro-src {
+  color: rgba(255, 255, 255, 0.72);
+}
+[data-hora='noche'] .intro-src a {
+  color: #fff;
+}
+
+/* ---------- la tarjeta: cuántos son y, debajo, qué significa cada color ---------- */
+/* como los controles de abajo: blanca, con marco negro y rincones rectos; cada parte, separada por una línea */
+.panel {
+  position: absolute;
+  top: var(--gap);
+  left: var(--gap);
+  z-index: 3;
+  width: var(--panel-w);
+  max-height: calc(100% - var(--dock-h, 136px) - 2 * var(--gap));
+  display: flex;
+  flex-direction: column;
+  border: var(--rejilla-w) solid var(--rejilla);
+  background: #fff;
+}
+/* arriba, cuántos son, en el amarillo de lo elegido; las celdas y el buscador, debajo, en blanco */
+.resumen {
+  position: relative;
+  z-index: 2; /* la lista del buscador va encima de la leyenda */
+  flex: none;
+  padding: 18px 20px 16px;
+  background: var(--amarillo);
+}
+.hud-cab {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.hud-btns {
+  display: flex;
+  flex: none;
+  margin: -6px -10px 0 0;
+}
+.hud-cab .icon-btn {
+  color: var(--ink);
+}
+/* achicar la tarjeta: queda el número y la frase, para ver (y sacarle una foto a) la cancha entera */
+.plegar svg {
+  transition: transform 0.15s ease;
+}
+.panel.plegada .plegar svg {
+  transform: rotate(180deg);
+}
+.panel.plegada .hud-datos,
+.panel.plegada .busca-w,
+.panel.plegada .ley {
+  display: none;
+}
+.hud-num {
+  font-size: 4.1rem;
+  font-weight: 800;
+  letter-spacing: -0.055em;
+  line-height: 0.92;
+  font-variant-numeric: tabular-nums;
+}
+.hud-sub {
+  margin-top: 6px;
+  font-size: 1.08rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+/* lo que cobraron, el promedio y quién entró o salió: cuatro celdas, como la rejilla de abajo */
+.hud-datos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 16px -20px 0; /* hasta los bordes de la tarjeta */
+  border-top: var(--rejilla-w) solid var(--rejilla);
+  background: #fff;
+}
+.hud-mov {
+  display: contents; /* sus dos celdas van en la misma rejilla */
+}
+.dato {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 11px 20px 12px;
+  font-variant-numeric: tabular-nums;
+}
+.dato b {
+  font-size: 1.15rem;
+  font-weight: 750;
+  letter-spacing: -0.015em;
+  line-height: 1.15;
+}
+.dato small {
+  color: var(--muted);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.035em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+.dato[data-tip] {
+  cursor: help;
+}
+#hud-plata,
+.hud-mov .dato:first-child {
+  border-right: var(--rejilla-w) solid var(--rejilla);
+}
+.hud-mov .dato {
+  border-top: var(--rejilla-w) solid var(--rejilla);
+}
+/* el aviso cuando no hay con qué comparar, o mientras se baja la planilla */
+.hud-mov .dato.ancho {
+  grid-column: 1 / -1;
+  border-right: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.35;
+}
+.dato .mas {
+  color: #1f7a45;
+}
+.dato .menos {
+  color: #b3261e;
+}
+
+/* ---------- buscar a una persona ---------- */
+.busca-w {
+  position: relative;
+  margin: 0 -20px -16px; /* hasta los bordes de la tarjeta */
+  border-top: var(--rejilla-w) solid var(--rejilla);
+  background: #fff;
+}
+.busca {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 20px;
+  color: var(--muted);
+  transition: background 0.15s ease;
+}
+.busca:hover,
+.busca:focus-within {
+  background: var(--amarillo-claro);
+  color: var(--ink);
+}
+.busca svg {
+  flex: none;
+}
+.busca input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 0.92rem;
+}
+.busca input::placeholder {
+  color: var(--muted);
+}
+.res {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  z-index: 6;
+  max-height: 440px; /* main.js lo ajusta al lugar que hay */
+  margin: 0 -2px; /* encima del marco de la tarjeta */
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+  background: #fff;
+  border: var(--rejilla-w) solid var(--rejilla);
+}
+.res li {
+  display: grid;
+  gap: 1px;
+  padding: 9px 20px 10px;
+  border-bottom: 1px solid var(--raya);
+  cursor: pointer;
+  line-height: 1.25;
+}
+.res li b {
+  font-size: 0.88rem;
+}
+.res li span {
+  font-size: 0.75rem;
+  color: var(--ink-2);
+}
+.res li[aria-selected='true'] {
+  background: var(--amarillo-claro);
+}
+.res li.res-mas {
+  cursor: default;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+/* ---------- qué significa cada color ---------- */
+.ley {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto;
+  border-top: var(--rejilla-w) solid var(--rejilla);
+  scrollbar-width: thin;
+}
+.ley-base {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px 10px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+/* "comparar con": un botón con marco, y debajo la lista de meses, como la del buscador */
+.elige-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 10px;
+  border: var(--rejilla-w) solid var(--rejilla);
+  border-radius: 0;
+  background: #fff;
+  color: var(--ink);
+  font-size: inherit;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  transition: background 0.12s ease;
+}
+.elige-btn:hover,
+.elige-btn[aria-expanded='true'] {
+  background: var(--amarillo-claro);
+}
+.elige-btn svg {
+  transition: transform 0.15s ease;
+}
+.elige-btn[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.elige-lista {
+  position: fixed; /* por encima de todo: la tabla, que se corre, no la recorta */
+  z-index: 20;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+  border: var(--rejilla-w) solid var(--rejilla);
+  background: #fff;
+  color: var(--ink);
+  font-size: 0.84rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+.elige-lista li {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--raya);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.elige-lista li:last-child {
+  border-bottom: 0;
+}
+.elige-lista li.activa {
+  background: var(--amarillo-claro);
+}
+/* el que está elegido, en amarillo como todo lo elegido */
+.elige-lista li[aria-selected='true'] {
+  background: var(--amarillo);
+}
+.ley-tabla {
+  padding-bottom: 6px; /* bajo la última barra, el mismo aire que sobre el renglón */
+  font-variant-numeric: tabular-nums;
+}
+.fila {
+  position: relative;
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) 54px 42px 46px;
+  align-items: center;
+  width: 100%;
+  min-height: 38px;
+  padding: 0 16px 6px 10px; /* abajo, lugar para la barra: el texto no la toca */
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+  font-size: 0.86rem;
+  transition: background 0.12s ease;
+}
+.ley-tabla.cruce .fila {
+  grid-template-columns: 30px minmax(0, 1fr) 54px 38px 42px 36px 36px; /* + las columnas M y H */
+}
+.fila > * {
+  padding: 5px 4px;
+}
+.fila-cab {
+  min-height: 28px;
+  padding-bottom: 0; /* la cabecera no tiene barra */
+  border-bottom: var(--rejilla-w) solid var(--rejilla);
+  color: var(--muted);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+/* las cabeceras cortas: subrayado de puntos, y el cartelito explica */
+.fila-cab [data-tip] {
+  cursor: help;
+  text-decoration: underline dotted rgba(23, 22, 28, 0.4);
+  text-underline-offset: 3px;
+  border-radius: 4px;
+}
+/* el nombre de la hoja, sobre las camisetas y los nombres */
+.fila-cab .cab-grupo {
+  grid-column: 1 / 3;
+  justify-self: start;
+}
+.fila .num {
+  text-align: right;
+}
+/* hasta dos renglones; si no entra, se corta y el cartelito lo muestra entero */
+.fila .nom {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  /* el aire va por fuera: con relleno, el corte deja asomar la punta del tercer renglón */
+  margin-block: 5px;
+  padding-block: 0;
+  font-weight: 600;
+  line-height: 1.18;
+  overflow-wrap: anywhere;
+}
+.fila .n {
+  font-weight: 750;
+}
+.fila .pc,
+.fila .pr,
+.fila .mu {
+  color: var(--ink-2);
+}
+button.fila:hover {
+  background: var(--amarillo-claro);
+}
+button.fila[aria-pressed='true'] {
+  background: var(--amarillo);
+}
+/* la barra: un riel a todo lo ancho, del color del grupo pero claro, y encima la parte del grupo */
+.fila .barra {
+  position: absolute;
+  left: 10px;
+  right: 16px;
+  bottom: 4px;
+  height: 3px;
+  padding: 0;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--c) 22%, transparent);
+}
+.fila .barra::before {
+  content: '';
+  display: block;
+  width: calc(100% * var(--w, 0));
+  height: 100%;
+  border-radius: inherit;
+  background: var(--c);
+}
+/* la camiseta blanca ("no estaba", "sin cargo"): en blanco la barra no se vería; va en gris, sobre
+   un riel gris más claro */
+.fila.blanca .barra {
+  background: var(--tinte-2);
+}
+.fila.blanca .barra::before {
+  background: rgba(23, 22, 28, 0.34);
+}
+.remera {
+  display: block;
+  width: 30px;
+  height: 20px;
+  padding: 0 0 0 10px;
+  overflow: visible;
+}
+.remera path {
+  fill: var(--c);
+  stroke: rgba(23, 22, 28, 0.55);
+  stroke-width: 1.1;
+  stroke-linejoin: round;
+}
+/* lo que la tabla no dice: la mediana, la comparación, una advertencia */
+.ley-dato {
+  padding: 6px 20px 14px; /* con los 6px de la tabla, igual que antes */
+  font-size: 0.86rem;
+  line-height: 1.4;
+}
+
+/* ---------- el cartelito que explica ---------- */
+.tip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 20;
+  max-width: 260px;
+  padding: 8px 11px 9px;
+  border-radius: 10px;
+  background: rgba(23, 22, 28, 0.92);
+  color: #fff;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  box-shadow: 0 12px 30px -12px rgba(23, 22, 28, 0.6);
+  pointer-events: none;
+}
+.tip b {
+  display: block;
+  font-weight: 700;
+}
+.tip span {
+  display: block;
+}
+.tip b + span {
+  margin-top: 3px;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+/* ---------- carteles sobre la escena ---------- */
+.pins {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.pin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 6px 16px -8px rgba(23, 22, 28, 0.5), 0 0 0 1px rgba(23, 22, 28, 0.08);
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  will-change: transform;
+  transition: opacity 0.2s ease;
+}
+/* el punto es la chinche: su centro cae justo sobre la persona a la que apunta el cartel */
+.pin i {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--c);
+  box-shadow: inset 0 0 0 1.5px rgba(23, 22, 28, 0.35);
+}
+.pin span {
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.pin.apagado {
+  opacity: 0.25;
+}
+/* ---------- la ficha de una persona: un comentario de celda ---------- */
+.marca-p {
+  position: absolute;
+  left: -9px;
+  top: -14px;
+  width: 0;
+  height: 0;
+  border: 9px solid transparent;
+  border-top: 13px solid var(--accent);
+  border-bottom: 0;
+  filter: drop-shadow(0 1px 0 var(--ink));
+  pointer-events: none;
+}
+/* fijada (con un clic o desde el buscador): un aro alrededor, para encontrarla entre miles */
+.marca-p.fija::before,
+.marca-p.fija::after {
+  content: '';
+  position: absolute;
+  left: calc(var(--d, 40px) / -2);
+  top: calc(var(--d, 40px) * -0.2);
+  width: var(--d, 40px);
+  height: var(--d, 40px);
+  border: 2.5px solid var(--ink);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #fff, inset 0 0 0 2px #fff;
+}
+.marca-p.fija::before {
+  animation: latido 1.7s ease-out infinite;
+}
+@keyframes latido {
+  from {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  75%,
+  to {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+/* ---------- la figurita: frente con el retrato, dorso con la ficha técnica ---------- */
+.nota {
+  --fig-w: 244px;
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 5;
+  width: var(--fig-w);
+  font-size: 0.8rem;
+  line-height: 1.3;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+  perspective: 1100px;
+}
+.nota.fija {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.fig-in {
+  display: grid;
+  transform-style: preserve-3d;
+  /* la vuelta va en transform; la inclinación hacia el puntero, en rotate (se aplica por fuera) */
+  rotate: var(--ax, 0) var(--ay, 1) 0 var(--ang, 0deg);
+  transition:
+    transform 0.6s cubic-bezier(0.3, 0.7, 0.2, 1),
+    rotate 0.5s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+.nota.tilt .fig-in {
+  transition:
+    transform 0.6s cubic-bezier(0.3, 0.7, 0.2, 1),
+    rotate 0.12s ease-out;
+}
+.nota.vuelta .fig-in {
+  transform: rotateY(180deg);
+}
+/* las dos caras en la misma celda: la figurita mide lo que mida la más alta */
+.fig-cara {
+  position: relative;
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  min-height: calc(var(--fig-w) * 1.4);
+  padding: 6px; /* el borde blanco del troquel */
+  background: #fff;
+  border: 1px solid var(--rule-strong);
+  border-radius: 12px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  overflow: hidden;
+}
+/* el retrato, parado en el círculo central de una cancha recién cortada */
+.fig-foto-w {
+  /* borde de figurita para lo que va escrito encima del muñeco (el nombre, el mes y el año, en
+     blanco): un verde oscuro, así el blanco resalta sobre el pasto, la remera y el pelo. En 16
+     direcciones para que el borde grueso salga parejo: 4px para lo grande, 3px para lo chico */
+  --verde-borde: #367f43;
+  --borde: 4px 0 0 var(--verde-borde), 3.7px 1.53px 0 var(--verde-borde), 2.83px 2.83px 0 var(--verde-borde), 1.53px 3.7px 0 var(--verde-borde), 0 4px 0 var(--verde-borde), -1.53px 3.7px 0 var(--verde-borde), -2.83px 2.83px 0 var(--verde-borde), -3.7px 1.53px 0 var(--verde-borde), -4px 0 0 var(--verde-borde), -3.7px -1.53px 0 var(--verde-borde), -2.83px -2.83px 0 var(--verde-borde), -1.53px -3.7px 0 var(--verde-borde), 0 -4px 0 var(--verde-borde), 1.53px -3.7px 0 var(--verde-borde), 2.83px -2.83px 0 var(--verde-borde), 3.7px -1.53px 0 var(--verde-borde), 2px 0 0 var(--verde-borde), 1.41px 1.41px 0 var(--verde-borde), 0 2px 0 var(--verde-borde), -1.41px 1.41px 0 var(--verde-borde), -2px 0 0 var(--verde-borde), -1.41px -1.41px 0 var(--verde-borde), 0 -2px 0 var(--verde-borde), 1.41px -1.41px 0 var(--verde-borde);
+  --borde-fino: 3px 0 0 var(--verde-borde), 2.77px 1.15px 0 var(--verde-borde), 2.12px 2.12px 0 var(--verde-borde), 1.15px 2.77px 0 var(--verde-borde), 0 3px 0 var(--verde-borde), -1.15px 2.77px 0 var(--verde-borde), -2.12px 2.12px 0 var(--verde-borde), -2.77px 1.15px 0 var(--verde-borde), -3px 0 0 var(--verde-borde), -2.77px -1.15px 0 var(--verde-borde), -2.12px -2.12px 0 var(--verde-borde), -1.15px -2.77px 0 var(--verde-borde), 0 -3px 0 var(--verde-borde), 1.15px -2.77px 0 var(--verde-borde), 2.12px -2.12px 0 var(--verde-borde), 2.77px -1.15px 0 var(--verde-borde), 1.5px 0 0 var(--verde-borde), 1.06px 1.06px 0 var(--verde-borde), 0 1.5px 0 var(--verde-borde), -1.06px 1.06px 0 var(--verde-borde), -1.5px 0 0 var(--verde-borde), -1.06px -1.06px 0 var(--verde-borde), 0 -1.5px 0 var(--verde-borde), 1.06px -1.06px 0 var(--verde-borde);
+  position: relative;
+  flex: 1 1 auto;
+  /* lo justo para el nombre y el año: si la dependencia ocupa más renglones, el dibujo se achica y
+     la figurita sigue del mismo alto */
+  min-height: 162px;
+  overflow: hidden;
+  border: 1.5px solid var(--ink);
+  border-bottom: 0;
+  border-radius: 7px 7px 0 0;
+  background:
+    radial-gradient(circle 74px at 50% 100%, transparent 70px, rgba(255, 255, 255, 0.95) 71px 73px, transparent 74px),
+    linear-gradient(to top, rgba(255, 255, 255, 0.95) 2px, transparent 2px),
+    repeating-linear-gradient(90deg, #aadcb0 0 23px, #9bd4a3 23px 46px);
+}
+.fig-foto {
+  position: absolute;
+  left: 21%; /* el muñeco a la derecha, mirando hacia el año y el nombre */
+  bottom: 0;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 480 / 440;
+}
+/* abajo a la izquierda: el año de la planilla, grande, y abajo de una raya los datos chicos */
+.fig-cab {
+  position: absolute;
+  bottom: 9px;
+  left: 10px;
+  right: 10px;
+  z-index: 2;
+}
+.fig-anio {
+  color: #fff;
+}
+.fig-anio small {
+  display: block;
+  text-shadow: var(--borde-fino);
+  font-size: 0.72rem; /* ahora es solo el mes */
+  font-style: italic;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.fig-anio b {
+  display: block;
+  margin-left: -1px;
+  font-size: 2rem;
+  font-style: italic;
+  font-weight: 900;
+  line-height: 0.92;
+  letter-spacing: -0.03em;
+  text-shadow: var(--borde);
+}
+/* los datos chicos, en tiras de color cortadas en diagonal, con dos rayitas al final */
+.fig-datos {
+  /* las dos tiras del mismo largo: el de la más larga */
+  display: grid;
+  grid-template-columns: minmax(112px, max-content);
+  gap: 3px;
+  margin-top: 5px;
+  font-size: 0.56rem;
+  font-style: italic;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+.tira {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 3px 12px 3px 6px;
+  white-space: nowrap;
+}
+.tira::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--c);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+}
+.tira::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(100% + 1px);
+  width: 9px;
+  background: linear-gradient(90deg, var(--c) 0 3px, transparent 3px 5.5px, var(--c) 5.5px 8.5px, transparent 8.5px);
+  transform: skewX(-21.8deg); /* la misma diagonal que el corte de la tira */
+  transform-origin: bottom left;
+}
+.tira span {
+  font-weight: 600;
+}
+.tira b {
+  font-size: 0.66rem;
+  font-weight: 800;
+}
+/* arriba, el nombre, grande y de costado, encima del muñeco: en blanco con borde verde de figurita */
+.fig-nom {
+  position: absolute;
+  top: 8px;
+  left: 9px;
+  right: 9px;
+  z-index: 2;
+  color: #fff;
+}
+.fig-nom span {
+  display: block;
+  margin-bottom: 1px;
+  font-size: 0.86rem;
+  font-style: italic;
+  font-weight: 700;
+  text-shadow: var(--borde-fino);
+}
+.fig-nom .ap {
+  display: block;
+  font-size: 2.05rem;
+  font-style: italic;
+  font-weight: 900;
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  text-shadow: var(--borde);
+}
+.fig-pie {
+  padding: 6px 9px 7px;
+  border: 1.5px solid var(--ink);
+  border-bottom: 0;
+}
+.fig-t {
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+.fig-d {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3; /* hasta tres renglones; ninguna dependencia de la planilla llega */
+  overflow: hidden;
+  font-size: 0.74rem;
+  color: var(--ink-2);
+}
+.fig-plata {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px 7px;
+  border: 1.5px solid var(--ink);
+  border-radius: 0 0 7px 7px;
+}
+.fig-plata b {
+  display: block;
+  font-size: 1.6rem;
+  font-style: italic;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+/* la cifra justo en el medio de la banda: se recorta la línea a lo que ocupan los números (de la
+   altura de las mayúsculas a la base), y el mismo aire arriba y abajo */
+@supports (text-box: trim-both cap alphabetic) {
+  .fig-plata {
+    align-items: center;
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+  .fig-plata b {
+    text-box: trim-both cap alphabetic;
+  }
+}
+/* el "Gs." chico, así la cifra es lo que se ve */
+.fig-plata b small {
+  font-size: 0.55em;
+  font-weight: 800;
+  letter-spacing: 0;
+}
+/* el dorso: papel liso, así las únicas líneas son las que separan los renglones */
+.fig-dorso {
+  padding: 13px 14px 12px;
+  transform: rotateY(180deg);
+  background-color: #fbfaf6;
+  box-shadow: inset 0 0 0 6px #fff, inset 0 0 0 7.5px var(--ink);
+}
+/* holográficas: la banda de la plata en el frente y la franja de arriba del dorso. Colores que
+   corren, las rayitas del papel metalizado y un brillo que las cruza */
+.fig-plata,
+.fig-dt {
+  position: relative;
+  overflow: hidden;
+  background:
+    repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.28) 0 2px, transparent 2px 5px),
+    linear-gradient(115deg, #ffa8d8, #9fdcff 17%, #a6f2c0 33%, #ffe58a 50%, #cdb0ff 67%, #9fdcff 83%, #ffa8d8);
+  background-size: auto, 300% 100%;
+  color: var(--ink);
+  animation: holo 7s linear infinite;
+}
+.fig-plata::after,
+.fig-dt::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.85) 50%, transparent 65%);
+  transform: translateX(-100%);
+  animation: brillo 3.6s ease-in-out infinite;
+  pointer-events: none;
+}
+.fig-plata > *,
+.fig-dt > * {
+  position: relative;
+  z-index: 1;
+}
+.fig-dt {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: -6px -7px 7px;
+  padding: 5px 7px;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  border: 1px solid rgba(23, 22, 28, 0.55);
+  border-radius: 3px;
+}
+/* inclinada: el holograma deja de correr solo y cambia de color según de dónde viene la luz */
+.nota.tilt .fig-plata,
+.nota.tilt .fig-dt {
+  animation: none;
+  background-position: 0 0, calc((var(--mx) + 1) * 75%) 0;
+}
+.nota.tilt .fig-plata::after,
+.nota.tilt .fig-dt::after {
+  animation: none;
+  transform: translateX(calc(var(--mx) * 80%));
+}
+/* el dorso está dado vuelta: lo que en pantalla es derecha, para él es izquierda */
+.nota.tilt.vuelta .fig-dt::after {
+  transform: translateX(calc(var(--mx) * -80%));
+}
+/* y un reflejo suave sobre toda la cara, donde pega la luz */
+.nota.tilt .fig-cara::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  background: radial-gradient(circle at var(--gx) var(--gy), rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0) 55%);
+  pointer-events: none;
+}
+.nota.tilt.vuelta .fig-dorso::after {
+  background: radial-gradient(circle at calc(100% - var(--gx)) var(--gy), rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0) 55%);
+}
+@keyframes holo {
+  to {
+    background-position: 0 0, 300% 0;
+  }
+}
+@keyframes brillo {
+  55%,
+  to {
+    transform: translateX(100%);
+  }
+}
+.fig-dn {
+  font-size: 0.86rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+/* cuánto cambió: la diferencia en una pastilla, y la aclaración al lado */
+.fig-var {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 5px;
+  font-size: 0.68rem;
+  color: var(--muted);
+}
+.fig-var b {
+  flex: none;
+  padding: 2px 7px 2px 6px;
+  border-radius: 3px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #fff;
+}
+.fig-var b.sube {
+  background: var(--accent-ink);
+}
+.fig-var b.baja {
+  background: #3d6fd1;
+}
+.fig-var b span {
+  font-size: 0.62rem;
+}
+/* Fijada, cada tanto la esquina de abajo a la derecha de la figurita se despega, como cuando se la
+   levanta con la uña: así se ve que se puede dar vuelta. Con el mouse encima queda levantada. Quieta
+   es una figurita entera. La esquina es un pedazo de la figurita (main.js pone ahí una copia de la
+   cara) que gira en 3D sobre el doblez, la diagonal de la esquina. --esq es cuánto se despegó (el
+   largo de los lados del triángulo: crece desde la punta, como al despegar); --alza, cuánto giró:
+   0° pegada, 90° parada, 180° doblada encima. Pasados los 90° se ve el revés del papel. --sombra, la
+   que tira sobre la figurita cuando queda encima. */
+@property --esq {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+@property --alza {
+  syntax: '<angle>';
+  inherits: true;
+  initial-value: 0deg;
+}
+@property --sombra {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+.nota.fija .fig-cara {
+  --esq: 0px;
+  --alza: 0deg;
+  --sombra: 0;
+  /* el hueco que deja la esquina, justo sobre el doblez */
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--esq)), calc(100% - var(--esq)) 100%, 0 100%);
+  animation: despegar 5s 1.5s ease-in-out infinite;
+  transition:
+    --esq 0.45s cubic-bezier(0.3, 0.7, 0.2, 1),
+    --alza 0.45s cubic-bezier(0.3, 0.7, 0.2, 1),
+    --sombra 0.45s ease-out;
+}
+.fig-esq {
+  display: none;
+}
+.nota.fija .fig-esq {
+  display: block;
+  position: absolute;
+  /* sobre el borde de 1px de la cara: la esquina de la solapa es la esquina de la figurita */
+  right: -1px;
+  bottom: -1px;
+  z-index: 4;
+  width: var(--esq);
+  height: var(--esq);
+  pointer-events: none;
+  transform-style: preserve-3d;
+  transform-origin: 50% 50%;
+  /* con una perspectiva lejana, como la de quien mira: una cercana estira los bordes de la solapa
+     junto al doblez y la hace asomar por fuera del canto de la figurita */
+  transform: perspective(600px) rotate3d(1, -1, 0, var(--alza));
+}
+.esq-cara,
+.esq-reves {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+/* la cara de la solapa: la misma figurita, que se oscurece un poco a medida que se para */
+.esq-cara::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: linear-gradient(to bottom right, rgba(23, 22, 28, 0.05) 50%, rgba(23, 22, 28, 0.22));
+  opacity: var(--sombra);
+}
+.fig-copia {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+}
+.nota.fija .fig-copia {
+  clip-path: none;
+  animation: none;
+  transform: none;
+}
+/* el revés: papel liso, más oscuro cerca del doblez */
+.esq-reves {
+  transform: rotate3d(1, 1, 0, 180deg);
+  background: linear-gradient(to bottom right, #c4beb1 50%, #e9e5dc 75%, #fbfaf6);
+}
+/* la sombra de la solapa sobre la figurita, del lado de adentro del doblez */
+.nota.fija .fig-cara::before {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  width: calc(var(--esq) * 1.6);
+  height: calc(var(--esq) * 1.6);
+  background: linear-gradient(to bottom right, transparent 44%, rgba(23, 22, 28, 0.3) 68.75%, transparent 68.75%);
+  opacity: var(--sombra);
+  pointer-events: none;
+}
+.nota.fija .fig-copia::before {
+  content: none;
+}
+.nota.fija.tilt .fig-cara {
+  --esq: 32px;
+  --alza: 122deg;
+  --sombra: 1;
+  animation: none;
+}
+/* quieta casi todo el tiempo; se despega desde la punta, se dobla encima, rebota y vuelve a pegarse */
+@keyframes despegar {
+  0%,
+  58%,
+  100% {
+    --esq: 0px;
+    --alza: 0deg;
+    --sombra: 0;
+  }
+  64% {
+    --esq: 16px;
+    --alza: 55deg;
+    --sombra: 0.3;
+  }
+  71% {
+    --esq: 32px;
+    --alza: 126deg;
+    --sombra: 1;
+  }
+  77% {
+    --esq: 30px;
+    --alza: 112deg;
+    --sombra: 0.85;
+  }
+  83% {
+    --esq: 32px;
+    --alza: 120deg;
+    --sombra: 1;
+  }
+  95% {
+    --esq: 0px;
+    --alza: 0deg;
+    --sombra: 0;
+  }
+}
+/* el botón de dar vuelta (para el teclado y el lector de pantalla) ocupa esa esquina, sin verse */
+.fig-btn {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0 0 12px 0;
+  cursor: pointer;
+}
+.fig-btn span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.fig-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+/* de qué se compone lo que cobró: una fila por concepto, como en la planilla */
+.nota-des {
+  margin-top: 7px;
+  padding-top: 5px;
+  border-top: 1px solid rgba(59, 58, 64, 0.25);
+}
+.des-t {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.nota-des ul {
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.nota-des li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 2px 0;
+  font-size: 0.72rem;
+  line-height: 1.2;
+}
+.nota-des li + li {
+  border-top: 1px dotted rgba(59, 58, 64, 0.3);
+}
+.nota-des li span {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink-2);
+}
+.nota-des li b {
+  flex: none;
+  font-weight: 600;
+}
+.nota-des li.base span,
+.nota-des li.base b {
+  font-weight: 800;
+  color: var(--ink);
+}
+.nota-des li.resto span {
+  font-style: italic;
+}
+.nota-des li small {
+  display: block;
+  font-size: 0.66rem;
+  color: var(--muted);
+}
+.des-n {
+  margin-top: 3px;
+  font-size: 0.7rem;
+  color: var(--ink-2);
+}
+/* ---------- herramientas de la vista: a la derecha, arriba de los controles ---------- */
+/* como la rejilla de abajo: celdas blancas pegadas, con marco negro; cancha o gradería, y el zoom */
+.nav {
+  position: absolute;
+  right: var(--gap);
+  bottom: calc(var(--dock-h, 136px) + 10px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.vista,
+.zoom,
+.luz {
+  display: flex;
+  flex-direction: column;
+  border: var(--rejilla-w) solid var(--rejilla);
+  background: #fff;
+}
+.vista button,
+.nav-btn {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: #fff;
+  color: var(--ink);
+  transition: background 0.12s ease;
+}
+.vista button + button,
+.nav-btn + .nav-btn {
+  border-top: var(--rejilla-w) solid var(--rejilla);
+}
+.vista button:hover,
+.nav-btn:hover {
+  background: var(--amarillo-claro);
+}
+/* la elegida, en amarillo como el año, el mes y la hoja */
+.vista button[aria-pressed='true'] {
+  background: var(--amarillo);
+}
+/* de día, la luna (para pasar a la noche); de noche, el sol */
+#nav-luz .sol,
+#nav-luz[aria-pressed='true'] .luna {
+  display: none;
+}
+#nav-luz[aria-pressed='true'] .sol {
+  display: block;
+}
+.nav :focus-visible {
+  outline-offset: -5px;
+}
+.nav svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---------- abajo: el año, el mes y la hoja ---------- */
+/* una rejilla de celdas blancas con líneas negras, como un almanaque impreso; lo elegido, en amarillo */
+.dock {
+  position: absolute;
+  left: 50%;
+  width: min(880px, 100% - 2 * var(--gap));
+  translate: -50% 0;
+  bottom: calc(var(--gap) + env(safe-area-inset-bottom));
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  border-top: var(--rejilla-w) solid var(--rejilla);
+  border-left: var(--rejilla-w) solid var(--rejilla);
+}
+.anios,
+.meses-fila,
+.hojas {
+  position: relative; /* para centrar el elegido cuando no entran todos */
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.anios::-webkit-scrollbar,
+.meses-fila::-webkit-scrollbar,
+.hojas::-webkit-scrollbar {
+  display: none;
+}
+/* cada celda: vacía, con el texto a la izquierda y centrado en la altura; las de texto más largo se ensanchan */
+.anio,
+.mf,
+.hoja {
+  flex: 1 1 0;
+  min-width: max-content;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 10px;
+  border: 0;
+  border-right: var(--rejilla-w) solid var(--rejilla);
+  border-bottom: var(--rejilla-w) solid var(--rejilla);
+  border-radius: 0;
+  background: #fff;
+  color: var(--ink);
+  text-align: left;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+.anio {
+  min-height: 40px;
+  font-size: 0.95rem;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+}
+.mf {
+  min-height: 32px;
+  font-size: 0.7rem;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.hoja {
+  min-height: 40px;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+.anio:hover,
+.mf:hover:not(:disabled),
+.hoja:hover {
+  background: var(--amarillo-claro);
+}
+.anio[aria-checked='true'],
+.mf[aria-checked='true'],
+.hoja[aria-selected='true'] {
+  background: var(--amarillo);
+  color: var(--ink);
+}
+.dock :focus-visible {
+  outline-offset: -5px;
+}
+/* el mes, cuando ese año no tiene la planilla del mes que se mira: al lado del año, para no agrandar la fila */
+.anio small {
+  font-size: 0.62rem;
+  font-weight: 650;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+/* el año con que se compara en "antes y ahora" */
+.anio.base {
+  box-shadow: inset 0 0 0 2px var(--ink); /* con la línea de la celda, queda un marco más grueso */
+}
+/* los meses sin planilla: solo hay totales del resumen anual, o todavía no salieron */
+.mf:disabled {
+  cursor: default;
+  color: rgba(23, 22, 28, 0.3);
+}
+/* mientras baja la planilla de ese mes */
+.anio.cargando,
+.mf.cargando {
+  animation: bajando 0.7s ease-in-out infinite alternate;
+}
+@keyframes bajando {
+  from {
+    background: #fff;
+  }
+  to {
+    background: color-mix(in srgb, var(--amarillo) 45%, #fff);
+  }
+}
+
+/* ---------- sobre los datos ---------- */
+.about {
+  width: min(680px, calc(100% - 24px));
+  max-height: min(86vh, 800px);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r);
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 30px 80px -30px rgba(23, 22, 28, 0.6);
+}
+.about::backdrop {
+  background: rgba(23, 22, 28, 0.35);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+.about-inner {
+  padding: 28px 30px 30px;
+}
+.about-close {
+  position: sticky;
+  top: 12px;
+  float: right;
+  margin: 12px 12px 0 0;
+}
+.section-title {
+  font-size: 1.6rem;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+}
+/* lo que se está viendo: cuánta gente entra en la cancha o en la gradería */
+.ahora {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: #f1f3f1;
+  font-size: 0.92rem;
+  line-height: 1.4;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.ahora:empty {
+  display: none;
+}
+.ahora b {
+  color: var(--ink);
+}
+.ahora-i {
+  flex: none;
+  width: 48px;
+  height: 28px;
+  overflow: visible;
+}
+.about-body {
+  margin-top: 12px;
+  font-size: 0.94rem;
+  color: var(--ink-2);
+}
+.about-body h3 {
+  margin: 20px 0 6px;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+.about-body p {
+  margin: 8px 0 0;
+}
+.about-body ul {
+  margin: 8px 0 0;
+  padding-left: 20px;
+}
+.about-body li {
+  margin-top: 5px;
+}
+.about-body b {
+  color: var(--ink);
+}
+.about-body a {
+  color: var(--accent-ink);
+}
+.about-body table {
+  width: 100%;
+  margin-top: 10px;
+  border-collapse: collapse;
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+}
+.about-body th,
+.about-body td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--grid);
+  text-align: left;
+  vertical-align: top;
+}
+.about-body th {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* ---------- pantallas anchas: si los controles no llegan hasta la derecha, las herramientas bajan a la esquina ---------- */
+@media (min-width: 1024px) {
+  .nav {
+    bottom: calc(var(--gap) + env(safe-area-inset-bottom));
+  }
+}
+
+/* ---------- pantallas chicas ---------- */
+@media (max-width: 899px) {
+  :root {
+    --gap: 8px;
+  }
+  .intro-cabeza {
+    padding-top: calc(24px + env(safe-area-inset-top));
+  }
+  .intro-accion {
+    flex-direction: column;
+    gap: 10px;
+  }
+  .intro .btn-big {
+    width: min(320px, 100%);
+  }
+  .intro-src {
+    text-align: center;
+  }
+  /* la tarjeta va arriba, a todo lo ancho: el número y la frase en un renglón, el buscador y los
+     grupos como pastillas que se corren de costado */
+  .panel {
+    top: calc(var(--gap) + env(safe-area-inset-top));
+    right: var(--gap);
+    width: auto;
+    max-height: none;
+  }
+  .resumen {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'num sub info' 'busca busca busca';
+    align-items: center;
+    column-gap: 10px;
+    padding: 10px 10px 10px 14px;
+  }
+  .hud-cab {
+    display: contents;
+  }
+  .hud-num {
+    grid-area: num;
+    font-size: 2.4rem;
+  }
+  .hud-btns {
+    grid-area: info;
+    margin: 0;
+  }
+  .hud-sub {
+    grid-area: sub;
+    margin: 0;
+    font-size: 0.86rem;
+    line-height: 1.2;
+  }
+  .hud-datos {
+    display: none;
+  }
+  .busca-w {
+    grid-area: busca;
+    margin: 8px -10px -10px -14px;
+  }
+  .busca {
+    padding-inline: 14px;
+  }
+  .busca input {
+    padding: 7px 0;
+    font-size: 16px; /* con menos, el iPhone hace zoom al tocar el campo */
+  }
+  .ley {
+    overflow: hidden;
+    padding: 0 0 10px;
+  }
+  .ley-base {
+    padding: 8px 14px 0;
+    font-size: 0.78rem;
+  }
+  .ley-dato,
+  .ley-tabla .fila-cab {
+    display: none;
+  }
+  /* los grupos, en celdas pegadas como los años de abajo */
+  .ley-tabla {
+    display: flex;
+    padding: 8px 14px 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .ley-tabla::-webkit-scrollbar {
+    display: none;
+  }
+  .fila {
+    flex: none;
+    width: auto;
+    display: flex;
+    gap: 2px;
+    min-height: 0;
+    padding: 3px 10px 3px 0;
+    border: var(--rejilla-w) solid var(--rejilla);
+    background: #fff;
+    font-size: 0.78rem;
+    white-space: nowrap;
+  }
+  .fila + .fila {
+    margin-left: calc(-1 * var(--rejilla-w));
+  }
+  .fila > * {
+    padding: 2px 3px;
+  }
+  .fila .nom {
+    display: block;
+    overflow: visible;
+    margin-block: 0;
+    padding-block: 2px;
+  }
+  .remera {
+    width: 26px;
+    padding-left: 8px;
+  }
+  .fila .pr,
+  .fila .mu,
+  .fila .barra {
+    display: none;
+  }
+  /* en el teléfono se pellizca para el zoom: de las herramientas queda solo cancha o gradería */
+  .zoom {
+    display: none;
+  }
+  /* los años y los meses entran todos a lo ancho, sin correr la fila */
+  .anio,
+  .mf,
+  .hoja {
+    padding: 6px 4px;
+  }
+  /* acá no hay lugar al lado del año: el mes va debajo, y la fila ya tiene la altura para los dos */
+  .anio {
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    gap: 0;
+    min-height: 46px;
+    padding-inline: 3px;
+    font-size: 0.75rem;
+    letter-spacing: -0.02em;
+  }
+  .mf {
+    min-height: 28px;
+    padding-inline: 3px;
+    font-size: 0.6rem;
+    letter-spacing: 0;
+  }
+  .hoja {
+    min-height: 34px;
+    padding-inline: 10px;
+    font-size: 0.8rem;
+  }
+  /* en el teléfono la ficha no puede crecer tanto: cada concepto en un renglón */
+  .nota-des li span,
+  .nota-des li small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .nota {
+    --fig-w: 204px;
+  }
+  .fig-foto-w {
+    min-height: 164px; /* el nombre en dos renglones y el año, sin pisarse */
+  }
+  .tira {
+    padding: 2px 11px 2px 5px;
+  }
+  .fig-anio small {
+    font-size: 0.62rem;
+  }
+  .fig-plata b {
+    font-size: 1.35rem;
+  }
+  .fig-dorso {
+    padding: 12px 12px 10px;
+  }
+  .fig-anio b {
+    font-size: 1.7rem;
+  }
+  .fig-nom .ap {
+    font-size: 1.6rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro .btn-big:disabled::after {
+    animation: none;
+    display: none;
+  }
+  .intro,
+  .pin,
+  .btn {
+    transition: none;
+  }
+  .marca-p.fija::before {
+    display: none;
+  }
+  .fig-in {
+    transition: none;
+    rotate: none;
+  }
+  /* la esquina queda pegada: la figurita, entera */
+  .nota.fija .fig-cara {
+    animation: none;
+    transition: none;
+  }
+  .fig-plata,
+  .fig-plata::after,
+  .fig-dt,
+  .fig-dt::after {
+    animation: none;
+  }
+}

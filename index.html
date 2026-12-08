@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="es-PY" data-hora="noche">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>¿Cuántos trabajan en la Muni de Asunción?</title>
+    <meta name="description" content="Toda la gente que cobra de la Municipalidad de Asunción, mes por mes desde 2018, parada en la cancha del Defensores del Chaco. Con los datos abiertos de HESAKA." />
+    <!-- las direcciones completas salen de "homepage" en package.json (ver vite.config.js) -->
+    <link rel="canonical" href="%SITIO%/" />
+    <meta name="theme-color" content="#172033" />
+    <!-- al compartir el enlace -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="¿Cuántos trabajan en la Muni de Asunción?" />
+    <meta property="og:locale" content="es_PY" />
+    <meta property="og:url" content="%SITIO%/" />
+    <meta property="og:title" content="¿Cuántos trabajan en la Muni de Asunción?" />
+    <meta property="og:description" content="La planilla de la Municipalidad de Asunción, persona por persona, parada en la cancha del Defensores del Chaco." />
+    <meta property="og:image" content="%SITIO%/compartir.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="La cancha del Defensores del Chaco llena de muñequitos, uno por cada persona de la planilla, con el título del sitio." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="favicon.ico" sizes="32x32" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <!-- para buscadores y asistentes: qué es el sitio y de dónde salen los datos (también /llms.txt) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "¿Cuántos trabajan en la Muni de Asunción?",
+            "url": "%SITIO%/",
+            "inLanguage": "es-PY",
+            "description": "Toda la gente que cobra de la Municipalidad de Asunción, mes por mes desde 2018, parada en la cancha del Defensores del Chaco. Con los datos abiertos de HESAKA."
+          },
+          {
+            "@type": "Dataset",
+            "name": "Planilla de salarios de la Municipalidad de Asunción, persona por persona",
+            "description": "La planilla de salarios que la Municipalidad de Asunción publica en su portal de datos abiertos HESAKA, mes por mes y persona por persona: vínculo, dependencia, cargo, año de ingreso y lo que cobró cada una, con el desglose por concepto. No incluye cédulas. Si cada persona es mujer u hombre es una estimación por el nombre de pila y puede tener errores.",
+            "url": "%SITIO%/",
+            "inLanguage": "es",
+            "isAccessibleForFree": true,
+            "keywords": [
+              "Municipalidad de Asunción",
+              "planilla de salarios",
+              "funcionarios públicos",
+              "datos abiertos",
+              "HESAKA",
+              "Paraguay"
+            ],
+            "spatialCoverage": {
+              "@type": "Place",
+              "name": "Asunción, Paraguay"
+            },
+            "temporalCoverage": "2016-01/..",
+            "isBasedOn": {
+              "@type": "Dataset",
+              "name": "HESAKA: planilla de salarios",
+              "url": "https://www.asuncion.gov.py/hesaka",
+              "publisher": {
+                "@type": "GovernmentOrganization",
+                "name": "Municipalidad de Asunción",
+                "url": "https://www.asuncion.gov.py"
+              }
+            },
+            "distribution": [
+              {
+                "@type": "DataDownload",
+                "encodingFormat": "application/json",
+                "contentUrl": "%SITIO%/data/muni.json"
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+    <link rel="preload" href="/src/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin />
+    <!-- las medidas del estadio (2 KB) se piden ya, junto con el código, para dibujarlo apenas arranca;
+         la planilla se pide después, así no le saca ancho de banda al código en una conexión lenta -->
+    <link rel="preload" href="data/inicio.json" as="fetch" crossorigin />
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <div class="app" id="app">
+      <canvas id="scene" aria-hidden="true"></canvas>
+      <div class="pins" id="pins" aria-hidden="true"></div>
+      <div class="marca-p" id="marca" hidden aria-hidden="true"></div>
+      <div class="nota" id="nota" hidden aria-hidden="true"></div>
+
+      <!-- una sola tarjeta, al costado: cuántos son y, debajo, qué significa cada color -->
+      <section class="panel" id="panel" hidden aria-label="Resumen de la planilla">
+        <div class="resumen">
+          <div class="hud-cab">
+            <p class="hud-num" id="hud-num"></p>
+            <div class="hud-btns">
+              <button type="button" class="icon-btn" id="about-open" aria-haspopup="dialog" aria-controls="sobre" aria-label="Sobre los datos">
+                <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.25" fill="none" stroke="currentColor" stroke-width="1.8" /><circle cx="12" cy="7.6" r="1.3" fill="currentColor" /><path d="M12 11v6.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+              </button>
+              <button type="button" class="icon-btn plegar" id="plegar" aria-expanded="true" aria-controls="hud-datos busca-w ley" aria-label="Tarjeta entera" data-tip="Achicar la tarjeta">
+                <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+              </button>
+            </div>
+          </div>
+          <p class="hud-sub" id="hud-sub"></p>
+          <div class="hud-datos" id="hud-datos">
+            <p class="dato" id="hud-plata"></p>
+            <p class="dato" id="hud-prom"></p>
+            <p class="hud-mov" id="hud-mov"></p>
+          </div>
+          <div class="busca-w" id="busca-w">
+            <div class="busca">
+              <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2" /><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" /></svg>
+              <input type="search" id="q" placeholder="Buscar a alguien por nombre" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" role="combobox" aria-expanded="false" aria-controls="res" aria-autocomplete="list" aria-label="Buscar a una persona por nombre o apellido" />
+            </div>
+            <ul class="res" id="res" role="listbox" aria-label="Personas encontradas" hidden></ul>
+          </div>
+        </div>
+        <div class="ley" id="ley" role="group" aria-labelledby="ley-titulo">
+          <h2 class="visually-hidden" id="ley-titulo"></h2>
+          <div class="ley-base" id="ley-base" hidden>
+            <span id="base-et">Comparar con</span>
+            <button type="button" class="elige-btn" id="base" aria-haspopup="listbox" aria-expanded="false" aria-controls="base-lista" aria-labelledby="base-et base"></button>
+            <ul class="elige-lista" id="base-lista" role="listbox" aria-labelledby="base-et" tabindex="-1" hidden></ul>
+          </div>
+          <div class="ley-tabla" id="ley-tabla"></div>
+          <p class="ley-dato" id="ley-dato" hidden></p>
+        </div>
+      </section>
+      <div class="tip" id="tip" role="tooltip" hidden></div>
+
+      <!-- herramientas de la vista: dónde ponerlos y el zoom -->
+      <div class="nav" id="nav" hidden>
+        <div class="vista" id="vista" role="group" aria-label="Dónde ponerlos">
+          <button type="button" data-v="cancha" aria-pressed="true" aria-label="En la cancha" data-tip="En la cancha"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="1.5" /><path d="M12 5.5v13" /><circle cx="12" cy="12" r="2.4" /></svg></button>
+          <button type="button" data-v="graderia" aria-pressed="false" aria-label="En la gradería" data-tip="En la gradería"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19.5h18M4 19.5v-4h5v-4h5v-4h6v12" /></svg></button>
+        </div>
+        <div class="zoom">
+          <button type="button" class="nav-btn" id="nav-in" aria-label="Acercar" data-tip="Acercar"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></button>
+          <button type="button" class="nav-btn" id="nav-out" aria-label="Alejar" data-tip="Alejar"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg></button>
+          <button type="button" class="nav-btn" id="nav-all" aria-label="Volver a la vista completa" data-tip="Vista completa"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg></button>
+        </div>
+        <div class="luz">
+          <!-- de día muestra la luna (pasar a la noche); de noche, el sol -->
+          <button type="button" class="nav-btn" id="nav-luz" aria-pressed="false" aria-label="De noche, con las luces de las torres" data-tip="De noche"><svg class="luna" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10Z" /></svg><svg class="sol" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" /></svg></button>
+        </div>
+      </div>
+
+      <!-- abajo: el año, el mes y la hoja -->
+      <footer class="dock" id="dock" hidden>
+        <div class="anios" id="anios" role="radiogroup" aria-label="Año de la planilla"></div>
+        <div class="meses-fila" id="meses-fila" role="radiogroup" aria-label="Mes de la planilla"></div>
+        <div class="hojas" id="hojas" role="tablist" aria-label="Qué cuenta la camiseta"></div>
+      </footer>
+
+      <section class="intro" id="intro" aria-labelledby="intro-titulo">
+        <div class="intro-cabeza">
+          <h1 class="intro-titulo" id="intro-titulo">¿Cuántos trabajan en la Muni de Asunción?</h1>
+          <p class="intro-sub">Visualización en base a datos publicados por la Municipalidad de Asunción.</p>
+          <div class="intro-accion">
+            <button type="button" class="btn btn-primary btn-big" id="entrar" disabled>Cargando la planilla…</button>
+            <p class="intro-src">Fuente: <a href="https://www.asuncion.gov.py/hesaka" target="_blank" rel="noopener">portal HESAKA</a>, Municipalidad de Asunción. <span id="intro-meses">Planillas mensuales desde enero de 2018.</span></p>
+            <noscript><p class="intro-src">Este sitio necesita JavaScript para dibujar la cancha. Hay un resumen en texto en <a href="llms.txt">llms.txt</a>.</p></noscript>
+          </div>
+        </div>
+      </section>
+
+      <dialog class="about" id="sobre" aria-labelledby="about-title">
+        <button type="button" class="btn btn-small btn-icon about-close" id="about-close" aria-label="Cerrar">×</button>
+        <div class="about-inner">
+          <h2 id="about-title" class="section-title">Sobre los datos</h2>
+          <!-- primero qué es el sitio, después cuántos entran en la cancha, después el resto -->
+          <div class="about-body" id="about-lede"></div>
+          <div class="ahora" id="ahora"></div>
+          <div class="about-body" id="about-body"></div>
+        </div>
+      </dialog>
+
+      <p class="visually-hidden" id="vivo" aria-live="polite"></p>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

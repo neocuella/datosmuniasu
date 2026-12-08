@@ -1,0 +1,3 @@
+# Para rehacer los datos con los scripts de scripts/; el sitio no lo necesita
+pymupdf>=1.28
+fonttools>=4.69
