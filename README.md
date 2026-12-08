@@ -1,4 +1,4 @@
-# ¿Cuántos trabajan en la Muni de Asunción?
+# ¿Cuántos trabajan y cuánto cobran en la Muni de Asunción?
 
 Toda la gente que cobra de la Municipalidad de Asunción, parada en la cancha del Defensores del
 Chaco: un muñequito por persona, mes por mes, con la planilla de salarios que la Municipalidad
