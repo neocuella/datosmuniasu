@@ -46,7 +46,7 @@ npm run build
 Queda en `dist/`: es un sitio estático, sin servidor, que se puede subir tal cual a cualquier
 hosting de archivos (GitHub Pages, Netlify, un bucket) y funciona también dentro de una subcarpeta.
 
-Antes de publicarlo, completá dos direcciones en `package.json`:
+Antes de publicarlo, completá en `package.json`:
 
 - `homepage`: la dirección pública del sitio (por ejemplo `https://usuario.github.io/repo/`). De ahí
   salen las direcciones completas de la imagen que aparece al compartir el enlace
@@ -55,6 +55,8 @@ Antes de publicarlo, completá dos direcciones en `package.json`:
 - `bugs.url`: la dirección de los issues del repositorio (por ejemplo
   `https://github.com/usuario/repo/issues`), para el enlace a los comentarios de "Sobre los datos".
   Sin ella, ese enlace no aparece.
+- `author`: tu nombre (`name`) y, si querés, tu perfil en X (`url`), para el "Hecho por" de "Sobre
+  los datos". Sin él, no aparece.
 
 ## De dónde salen los datos
 

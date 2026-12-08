@@ -348,14 +348,16 @@ async function main() {
         .map((p) => `<li role="option" id="base-${anioDe(p)}" data-anio="${anioDe(p)}" aria-selected="${p === elegido}">${periodoLargo(p)}</li>`)
         .join('');
     }
-    // la barra mide lo mismo que la columna %: qué parte de toda la planilla es el grupo
+    // la barra mide lo mismo que la columna %: qué parte de toda la planilla es el grupo. Cuántos son
+    // lo dicen el cartel del grupo en la cancha y el cartelito del renglón (en el renglón, solo para el
+    // lector de pantalla)
     const cruce = !lens.sinCruce; // dos columnas más: qué parte de cada grupo serían mujeres (M) y hombres (H)
     $('ley-tabla').classList.toggle('cruce', cruce);
     // el nombre del grupo va en hasta dos renglones: si no entra, se corta y el cartelito lo muestra entero
     const filas = groups
       .map((x, k) =>
         x.n
-          ? `<button type="button" class="fila${x.borde ? ' blanca' : ''}" data-k="${k}" aria-pressed="false" style="--c:${x.color}"${x.nota ? ` data-nota="${x.nota}"` : ''}>${REMERA}<span class="nom">${x.label}</span><span class="num n">${fmtInt(x.n)}</span><span class="num pc">${pct(x.n / s.n, 0)}</span><span class="num pr">${fmtDec(x.total / x.n / 1e6, 1)}</span>${cruce ? `<span class="num mu">${pct(x.muj / x.n, 0)}</span><span class="num mu">${pct(x.hom / x.n, 0)}</span>` : ''}<i class="barra" style="--w:${(x.n / s.n).toFixed(4)}"></i></button>`
+          ? `<button type="button" class="fila${x.borde ? ' blanca' : ''}" data-k="${k}" aria-pressed="false" style="--c:${x.color}" data-cuantos="${fmtInt(x.n)} ${x.n === 1 ? 'persona' : 'personas'}"${x.nota ? ` data-nota="${x.nota}"` : ''}>${REMERA}<span class="nom">${x.label}</span><span class="visually-hidden">, ${fmtInt(x.n)} personas,</span><span class="num pc">${pct(x.n / s.n, 0)}</span><span class="num pr">${fmtDec(x.total / x.n / 1e6, 1)}</span>${cruce ? `<span class="num mu">${pct(x.muj / x.n, 0)}</span><span class="num mu">${pct(x.hom / x.n, 0)}</span>` : ''}<i class="barra" style="--w:${(x.n / s.n).toFixed(4)}"></i></button>`
           : '',
       )
       .join('');
@@ -366,7 +368,7 @@ async function main() {
       ? `<span class="cab-grupo" tabindex="0" data-tip="${lens.nota}" aria-label="${lens.tab}: ${lens.nota}">${lens.tab}</span>`
       : `<span class="cab-grupo">${lens.tab}</span>`;
     $('ley-tabla').innerHTML =
-      `<div class="fila fila-cab">${grupo}<span class="num">Personas</span>${cab('%', 'Qué parte de toda la planilla es el grupo')}${cab('Prom.', 'Lo que cobró en promedio cada persona del grupo ese mes, en millones de guaraníes')}${
+      `<div class="fila fila-cab">${grupo}${cab('%', 'Qué parte de toda la planilla es el grupo')}${cab('Prom.', 'Lo que cobró en promedio cada persona del grupo ese mes, en millones de guaraníes')}${
         cruce
           ? cab('M', 'Qué parte del grupo serían mujeres, a juzgar por el nombre de pila. Es una estimación') +
             cab('H', 'Qué parte del grupo serían hombres, a juzgar por el nombre de pila. Es una estimación')
@@ -421,9 +423,10 @@ async function main() {
   $('ley').addEventListener('scroll', () => ocultarTip(), { passive: true });
 
   // ---------- cartelitos ----------
-  // Uno solo, que se mueve: explica las cabeceras cortas de la tabla, la (i) de cada hoja y los grupos
-  // cuyo nombre no entra en el renglón (o que tienen una aclaración, como los vínculos). Va fuera de
-  // la tarjeta, así el scroll de la tabla no lo corta.
+  // Uno solo, que se mueve: explica las cabeceras cortas de la tabla y la (i) de cada hoja, y de cada
+  // grupo dice cuántos son (en la cancha, los grupos chicos a veces no tienen lugar para su cartel),
+  // con el nombre entero si no entra en el renglón y la aclaración si tiene, como los vínculos. Va
+  // fuera de la tarjeta, así el scroll de la tabla no lo corta.
   const tip = $('tip');
   let tipDe = null;
   const conTip = (el) => el?.closest?.('[data-tip]:not([data-tip=""]), #ley-tabla button.fila');
@@ -432,7 +435,8 @@ async function main() {
     let texto = el.dataset.tip || '';
     if (el.matches('button.fila')) {
       const nom = el.querySelector('.nom');
-      if (nom.scrollHeight > nom.clientHeight + 1 || nom.scrollWidth > nom.clientWidth + 1) titulo = nom.textContent;
+      const cortado = nom.scrollHeight > nom.clientHeight + 1 || nom.scrollWidth > nom.clientWidth + 1;
+      titulo = cortado ? `${nom.textContent}: ${el.dataset.cuantos}` : el.dataset.cuantos;
       texto = el.dataset.nota || '';
     }
     if (!titulo && !texto) return ocultarTip();
@@ -1340,14 +1344,30 @@ ${comp ? `<div class="nota-des"><p class="des-t">Cuánto cambió</p>${comp}</div
   // (.github/ISSUE_TEMPLATE/), con la dirección de "bugs"; lo que no esté, no se muestra
   const repo = String(pkg.repository?.url ?? pkg.repository ?? '').replace(/^git\+/, '').replace(/\.git$/, '').replace(/\/+$/, '');
   const issues = pkg.bugs?.url?.replace(/\/+$/, '');
+  // GitHub y X, como íconos (los mismos de la portada), pegados a la palabra de antes
+  const ICONO_GITHUB = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z" /></svg>';
+  const ICONO_X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.24 2.25h3.31l-7.23 8.26 8.5 11.24h-6.65l-5.22-6.82-5.97 6.82H1.68l7.73-8.84L1.25 2.25h6.83l4.71 6.23Zm-1.16 17.52h1.83L7.08 4.13H5.12Z" /></svg>';
   const enRepo = /^https?:\/\//.test(repo)
-    ? `: el código y los datos ya armados están en <a href="${repo}" target="_blank" rel="noopener">${repo.replace(/^https?:\/\/(www\.)?/, '')}</a>`
+    ? `: el código y los datos ya armados están <span class="junto">en <a class="ico" href="${repo}" target="_blank" rel="noopener" aria-label="GitHub: ${repo.replace(/^https?:\/\/(www\.)?(github\.com\/)?/, '')}" title="GitHub">${ICONO_GITHUB}</a>.</span>`
     : '';
   const enIssues = issues
     ? ` Si encontrás un error o tenés una idea, <a href="${issues}/new/choose" target="_blank" rel="noopener">contalo en GitHub</a>: hay un formulario para comentarios y otro para errores en los datos.`
     : '';
-  const comentar = enRepo || enIssues ? `<p>Es un proyecto educativo y de código abierto${enRepo}.${enIssues}</p>` : '';
-  $('about-lede').innerHTML = `<p>Este sitio muestra, persona por persona, la planilla de salarios que la Municipalidad de Asunción publica en su portal de datos abiertos <a href="${d.meta.url}" target="_blank" rel="noopener">HESAKA</a>. Cada muñequito es una persona de la planilla, con el nombre tal como lo publica la Municipalidad; las cédulas no se muestran. El color de la piel y del pelo es al azar y no significa nada.</p>${comentar}`;
+  const comentar = enRepo || enIssues ? `<p>Es un proyecto educativo y de código abierto${enRepo || '.'}${enIssues}</p>` : '';
+  // quién lo hizo: "author" en package.json, como { name, url } o como texto ("Nombre (url)"); si la
+  // dirección es un perfil de X, va el ícono
+  const autor =
+    typeof pkg.author === 'string'
+      ? { name: pkg.author.replace(/\s*[<(].*$/, ''), url: pkg.author.match(/\(([^)]+)\)/)?.[1] }
+      : pkg.author || {};
+  const enX = autor.url?.match(/^https?:\/\/(?:www\.)?(?:x|twitter)\.com\/(\w+)/)?.[1];
+  const deAutor = enX
+    ? `<span class="junto"><b>${autor.name}</b> <a class="ico" href="${autor.url}" target="_blank" rel="noopener" aria-label="${autor.name} en X (@${enX})" title="@${enX} en X">${ICONO_X}</a></span>`
+    : autor.url
+      ? `<a href="${autor.url}" target="_blank" rel="noopener">${autor.name}</a>`
+      : `<b>${autor.name}</b>`;
+  const credito = autor.name ? `<p>Hecho por ${deAutor}</p>` : '';
+  $('about-lede').innerHTML = `<p>Este sitio muestra, persona por persona, la planilla de salarios que la Municipalidad de Asunción publica en su portal de datos abiertos <a href="${d.meta.url}" target="_blank" rel="noopener">HESAKA</a>. Cada muñequito es una persona de la planilla, con el nombre tal como lo publica la Municipalidad; las cédulas no se muestran. El color de la piel y del pelo es al azar y no significa nada.</p>${comentar}${credito}`;
   $('about-body').innerHTML = `
 <h3>Qué publica HESAKA</h3>
 <table>

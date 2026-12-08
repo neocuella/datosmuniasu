@@ -35,7 +35,7 @@
   --tinte-2: rgba(23, 22, 28, 0.1);
   --linea: rgba(23, 22, 28, 0.08);
   --r: 22px;
-  --panel-w: 416px;
+  --panel-w: 362px;
   color-scheme: light;
 }
 
@@ -628,7 +628,7 @@ button {
 .fila {
   position: relative;
   display: grid;
-  grid-template-columns: 30px minmax(0, 1fr) 54px 42px 46px;
+  grid-template-columns: 30px minmax(0, 1fr) 42px 46px;
   align-items: center;
   width: 100%;
   min-height: 38px;
@@ -641,7 +641,7 @@ button {
   transition: background 0.12s ease;
 }
 .ley-tabla.cruce .fila {
-  grid-template-columns: 30px minmax(0, 1fr) 54px 38px 42px 36px 36px; /* + las columnas M y H */
+  grid-template-columns: 30px minmax(0, 1fr) 38px 42px 36px 36px; /* + las columnas M y H */
 }
 .fila > * {
   padding: 5px 4px;
@@ -684,10 +684,10 @@ button {
   line-height: 1.18;
   overflow-wrap: anywhere;
 }
-.fila .n {
+/* qué parte de la planilla es el grupo: el número que manda en el renglón (cuántos son, en la cancha) */
+.fila .pc {
   font-weight: 750;
 }
-.fila .pc,
 .fila .pr,
 .fila .mu {
   color: var(--ink-2);
@@ -1691,6 +1691,23 @@ button.fila[aria-pressed='true'] {
 .about-body a {
   color: var(--accent-ink);
 }
+/* GitHub y X van como íconos dentro del texto, del color de los enlaces, sin separarse de la palabra
+   de antes */
+.about-body .junto {
+  white-space: nowrap;
+}
+.about-body .ico {
+  display: inline-block;
+  padding: 2px;
+  margin: -2px 0;
+  line-height: 0;
+  vertical-align: -0.22em;
+}
+.about-body .ico svg {
+  width: 1.1em;
+  height: 1.1em;
+  fill: currentColor;
+}
 .about-body table {
   width: 100%;
   margin-top: 10px;
@@ -1913,11 +1930,6 @@ button.fila[aria-pressed='true'] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     padding-right: 10px;
     padding-left: calc(10px + var(--rejilla-w));
-  }
-  /* a lo ancho de un teléfono, el porcentaje le come el lugar al nombre: queda la cantidad (la parte de
-     cada grupo ya se ve en la cancha) */
-  .fila .pc {
-    display: none;
   }
 }
 
