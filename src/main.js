@@ -58,11 +58,12 @@ async function main() {
   avance();
   const est = buildStadium(stage.scene, inicio, { aniso: stage.aniso });
   const noche = crearNoche(stage, est.focos, { liviano, quieto });
-  // la maqueta se arma pieza por pieza mientras llega la planilla
-  const armado = crearArmado(stage, est, noche, { quieto, pausado: import.meta.env.DEV && location.search.includes('armado=pausa') });
+  // la maqueta se arma pieza por pieza, pero recién cuando llegó todo (la planilla, el barrio) y los
+  // shaders están compilados: si no, la animación arranca y se traba a la mitad
+  const armado = crearArmado(stage, est, noche, { quieto, esperar: true, pausado: import.meta.env.DEV && location.search.includes('armado=pausa') });
   if (import.meta.env.DEV) window.__armado = armado;
-  // el barrio llega después: si tarda o falla, el estadio ya está
-  crearBarrio(stage, { base: est.mesa, entradas: est.entradas })
+  // el barrio llega en paralelo: si falla, el estadio se arma igual
+  const barrio = crearBarrio(stage, { base: est.mesa, entradas: est.entradas })
     .then((b) => {
       noche.barrio(b);
       armado.barrio(b);
@@ -89,6 +90,13 @@ async function main() {
     personas: { sexo: d.sexo, ingreso: d.ingreso },
   });
   stage.alTick((t) => gente.tick(t));
+  await barrio;
+  try {
+    await stage.precompilar();
+  } catch (e) {
+    console.warn('no se pudo compilar antes', e);
+  }
+  armado.arrancar();
 
   const { largo: L, ancho: W } = d.cancha;
   const tz = est.tazon;

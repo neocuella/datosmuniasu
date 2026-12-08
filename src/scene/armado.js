@@ -27,9 +27,11 @@ const q = new THREE.Quaternion();
 /**
  * `est`: lo que devuelve buildStadium. `noche`: lo que devuelve crearNoche. Devuelve `barrio(b)`,
  * para cuando llega el barrio, y `apurar()`, para cuando se entra a la cancha antes de que termine.
+ * Con `esperar`, no arranca hasta `arrancar()`: así no se traba a la mitad mientras todavía llega y
+ * se arma lo demás (la planilla, el barrio, los shaders).
  */
-export function crearArmado(stage, est, noche, { quieto = false, pausado = false } = {}) {
-  if (quieto) return { barrio() {}, apurar() {} };
+export function crearArmado(stage, est, noche, { quieto = false, pausado = false, esperar = false } = {}) {
+  if (quieto) return { barrio() {}, apurar() {}, arrancar() {} };
   const { scene } = stage;
   const P = est.piezas;
   const piezas = [];
@@ -79,6 +81,7 @@ export function crearArmado(stage, est, noche, { quieto = false, pausado = false
   let antes = 0;
   let vel = pausado ? 0 : 1; // pausado: para revisarlo cuadro por cuadro, con `ir(t)`
   let estadio = true; // ¿falta terminar el estadio?
+  let espera = esperar && !pausado;
 
   function mover(p, t) {
     const u = (t - p.t) / p.dura;
@@ -125,7 +128,7 @@ export function crearArmado(stage, est, noche, { quieto = false, pausado = false
   }
 
   stage.alTick((ahora) => {
-    if (!estadio && !caida) return false;
+    if (espera || (!estadio && !caida)) return false;
     // un reloj propio: no salta si la pestaña estuvo escondida, y se puede apurar
     const dt = antes ? Math.min(0.1, (ahora - antes) / 1000) : 0;
     antes = ahora;
@@ -158,6 +161,12 @@ export function crearArmado(stage, est, noche, { quieto = false, pausado = false
       tBarrio = Math.max(ARMADO.barrio.t, reloj);
       caida.ver.value = 0;
       caida.reloj.value = -1;
+    },
+    /** Que empiece (con `esperar`). */
+    arrancar() {
+      if (!espera) return;
+      espera = false;
+      stage.pedir();
     },
     /** Al entrar a la cancha antes de que termine: lo que falta, más rápido. */
     apurar() {

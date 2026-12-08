@@ -339,6 +339,38 @@ export function createStage(canvas, { liviano = false, quieto = false } = {}) {
       renderer.shadowMap.needsUpdate = true;
       sucio = true;
     },
+    /**
+     * Compila de antemano los shaders de todo lo que hay en la escena, también lo escondido (las
+     * piezas que todavía no cayeron): si no, se compilan la primera vez que aparecen y la animación
+     * se traba. Las sombras y el pos-proceso se arman con un cuadro dibujado con todo a la vista,
+     * que no llega a verse: en el mismo turno se dibuja encima el cuadro de verdad.
+     */
+    async precompilar() {
+      const mostrar = () => {
+        const ocultos = [];
+        scene.traverse((o) => {
+          if (!o.visible) {
+            ocultos.push(o);
+            o.visible = true;
+          }
+        });
+        return () => ocultos.forEach((o) => (o.visible = false));
+      };
+      let volver = mostrar();
+      const listo = renderer.compileAsync(scene, camera);
+      volver();
+      await listo;
+      volver = mostrar();
+      renderer.shadowMap.needsUpdate = true;
+      renderer.setRenderTarget(rt);
+      renderer.render(scene, camera);
+      renderer.setRenderTarget(null);
+      renderer.render(postScene, postCam);
+      volver();
+      renderer.shadowMap.needsUpdate = true;
+      sucio = true;
+      dibujar(performance.now());
+    },
     /** Un cuadro a mano, con la hora que se le pase (para probar sin esperar al navegador). */
     dibujar(ahora) {
       sucio = true;
