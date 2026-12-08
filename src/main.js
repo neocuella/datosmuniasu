@@ -305,12 +305,13 @@ async function main() {
       else if (!esta(s, i) && esta(p, i)) salen++;
     }
     // dos celdas; el cartelito dice con todas las letras qué se cuenta
-    const desde = `desde ${MESES[Number(per.slice(5)) - 1].slice(0, 3)}. ${per.slice(0, 4)}`;
+    // ("entraron desde" y, abajo, el mes con el año: así la celda puede ser angosta)
+    const mes = `${MESES[Number(per.slice(5)) - 1].slice(0, 3)}. ${per.slice(0, 4)}`;
     const celda = (cls, cifra, que, tip) =>
-      `<span class="dato" tabindex="0" data-tip="${tip}" aria-label="${cifra} ${que}. ${tip}"><b class="${cls}">${cifra}</b><small>${que}</small></span>`;
+      `<span class="dato" tabindex="0" data-tip="${tip}" aria-label="${cifra} ${que} desde ${mes}. ${tip}"><b class="${cls}">${cifra}</b><small>${que} desde<br>${mes}</small></span>`;
     mov.innerHTML =
-      celda('mas', `+${fmtInt(entran)}`, `entraron ${desde}`, `Cobraron en ${periodoLargo(s.periodo)} y no en ${periodoLargo(per)}.`) +
-      celda('menos', `−${fmtInt(salen)}`, `salieron ${desde}`, `Cobraron en ${periodoLargo(per)} y no en ${periodoLargo(s.periodo)}.`);
+      celda('mas', `+${fmtInt(entran)}`, 'entraron', `Cobraron en ${periodoLargo(s.periodo)} y no en ${periodoLargo(per)}.`) +
+      celda('menos', `−${fmtInt(salen)}`, 'salieron', `Cobraron en ${periodoLargo(per)} y no en ${periodoLargo(s.periodo)}.`);
   }
 
   // ---------- cuánta gente entra en lo que se está mirando: va en "Sobre los datos" ----------
@@ -360,11 +361,13 @@ async function main() {
     // lector de pantalla)
     const cruce = !lens.sinCruce; // dos columnas más: qué parte de cada grupo serían mujeres (M) y hombres (H)
     $('ley-tabla').classList.toggle('cruce', cruce);
-    // el nombre del grupo va en hasta dos renglones: si no entra, se corta y el cartelito lo muestra entero
+    // el nombre del grupo va en hasta dos renglones: si no entra, se corta y el cartelito lo muestra entero.
+    // "de", "del" e "y" no quedan colgando al final del renglón: pasan abajo con la palabra que sigue
+    const pegar = (t) => t.replace(/ (de|del|y) /g, ' $1\u00a0');
     const filas = groups
       .map((x, k) =>
         x.n
-          ? `<button type="button" class="fila${x.borde ? ' blanca' : ''}" data-k="${k}" aria-pressed="false" style="--c:${x.color}" data-cuantos="${fmtInt(x.n)} ${x.n === 1 ? 'persona' : 'personas'}"${x.nota ? ` data-nota="${x.nota}"` : ''}>${REMERA}<span class="nom">${x.label}</span><span class="visually-hidden">, ${fmtInt(x.n)} personas,</span><span class="num pc">${pct(x.n / s.n, 0)}</span><span class="num pr">${fmtDec(x.total / x.n / 1e6, 1)}</span>${cruce ? `<span class="num mu">${pct(x.muj / x.n, 0)}</span><span class="num mu">${pct(x.hom / x.n, 0)}</span>` : ''}<i class="barra" style="--w:${(x.n / s.n).toFixed(4)}"></i></button>`
+          ? `<button type="button" class="fila${x.borde ? ' blanca' : ''}" data-k="${k}" aria-pressed="false" style="--c:${x.color}" data-cuantos="${fmtInt(x.n)} ${x.n === 1 ? 'persona' : 'personas'}"${x.nota ? ` data-nota="${x.nota}"` : ''}>${REMERA}<span class="nom">${pegar(x.label)}</span><span class="visually-hidden">, ${fmtInt(x.n)} personas,</span><span class="num pc">${pct(x.n / s.n, 0)}</span><span class="num pr">${fmtDec(x.total / x.n / 1e6, 1)}</span>${cruce ? `<span class="num mu">${pct(x.muj / x.n, 0)}</span><span class="num mu">${pct(x.hom / x.n, 0)}</span>` : ''}<i class="barra" style="--w:${(x.n / s.n).toFixed(4)}"></i></button>`
           : '',
       )
       .join('');
