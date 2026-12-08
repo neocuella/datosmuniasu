@@ -86,6 +86,7 @@ async function main() {
   const gente = createPeople(stage.scene, d.N, {
     tuneles: est.tuneles,
     sombras: !liviano,
+    sombraAparte: stage.renderer.shadowMap.type !== THREE.VSMShadowMap,
     quieto,
     personas: { sexo: d.sexo, ingreso: d.ingreso },
   });
@@ -802,8 +803,25 @@ async function main() {
   let notaH = 0;
   let dorso = false;
   const retrato = crearRetrato();
+  // En el teléfono la figurita fijada va grande y en el medio, entre el panel de arriba y los
+  // controles de abajo, aunque tape a la persona: ahí importa más poder leerla. Tan ancha como entre
+  // (hasta 300px) y que no pase de alto ese hueco.
+  const zona = { arriba: 8, abajo: 0 };
+  function medirFicha() {
+    if (!chico() || !fijada) {
+      nota.style.removeProperty('--fig-w');
+      return;
+    }
+    const panel = $('panel');
+    const dock = $('dock');
+    zona.arriba = panel.hidden ? 8 : panel.getBoundingClientRect().bottom;
+    zona.abajo = dock.hidden ? window.innerHeight - 8 : dock.getBoundingClientRect().top;
+    const w = Math.floor(Math.min(300, window.innerWidth - 40, (zona.abajo - zona.arriba - 24) / 1.42));
+    nota.style.setProperty('--fig-w', `${Math.max(204, w)}px`);
+  }
   /** Arma la figurita de `i` (con dorso si está fijada) y la mide. */
   function llenar(i) {
+    medirFicha();
     nota.innerHTML = figurita(i, fijada);
     nota.classList.toggle('fija', fijada);
     nota.hidden = false;
@@ -833,9 +851,15 @@ async function main() {
       lugar.replaceChildren(copia);
     }
   }
-  // si cambia el ancho de la ventana, la figurita también: la copia de la esquina tiene que seguirla
+  // si cambia el tamaño de la ventana, la figurita también (y la copia de su esquina la sigue)
   addEventListener('resize', () => {
-    if (!nota.hidden) doblarEsquinas();
+    if (nota.hidden || !fijada) return;
+    medirFicha();
+    ajustarNombre();
+    doblarEsquinas();
+    notaW = nota.offsetWidth;
+    notaH = nota.offsetHeight;
+    stage.pedir();
   });
   /**
    * Los apellidos van lo más grandes que entren: se achican hasta que ninguna palabra se salga del
@@ -869,6 +893,11 @@ async function main() {
   // fijada, un clic en cualquier parte de la figurita (o en su botón) la da vuelta
   nota.addEventListener('click', (e) => {
     if (!fijada || e.target.closest('a')) return;
+    if (e.target.closest('.fig-cerrar')) {
+      ocultarNota();
+      stage.pedir();
+      return;
+    }
     dorso = !dorso;
     orientar();
   });
@@ -901,6 +930,7 @@ async function main() {
     nota.hidden = true;
     nota.setAttribute('aria-hidden', 'true');
     nota.classList.remove('fija', 'vuelta');
+    nota.style.removeProperty('--fig-w');
     marca.hidden = true;
     marca.classList.remove('fija');
     elegido = -1;
@@ -980,6 +1010,14 @@ async function main() {
     stage.aPantalla(pies.copy(cabeza).setY(cabeza.y - 1.9), pq);
     const aro = Math.round(Math.max(34, Math.hypot(pq.x - pp.x, pq.y - pp.y) * 1.7));
     marca.style.setProperty('--d', `${aro}px`);
+    if (chico()) {
+      // en el teléfono, en el medio del hueco entre el panel y los controles (ver medirFicha)
+      nota.hidden = false;
+      const x = (ancho - notaW) / 2;
+      const y = Math.max(8, zona.arriba + (zona.abajo - zona.arriba - notaH) / 2);
+      nota.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+      return;
+    }
     nota.hidden = !hay;
     // al costado de la persona, sin taparla ni salirse de la pantalla
     const sep = aro / 2 + 12;
@@ -1034,7 +1072,8 @@ async function main() {
 </div>`;
     if (!conDorso) return `<div class="fig-in">${frente}</div>`;
     return `<div class="fig-in">${frente}${dorsoDe(i)}</div>
-<button type="button" class="fig-btn" aria-pressed="false"><span>Dar vuelta</span></button>`;
+<button type="button" class="fig-btn" aria-pressed="false"><span>Dar vuelta</span></button>
+<button type="button" class="fig-cerrar" aria-label="Cerrar la figurita"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2 2 12"/></svg></button>`;
   }
   // ---------- con qué se compara en el dorso ----------
   // Con el mismo mes de un año anterior: el primero en que la persona figura. El último mes ya
@@ -1252,18 +1291,12 @@ ${comp ? `<div class="nota-des"><p class="des-t">Cuánto cambió</p>${comp}</div
     const o = i * 5;
     const T = actual.lay.T;
     let dist = E.vista === 'cancha' ? 55 : 80;
-    let alzar = 0;
     if (chico()) {
-      // en el teléfono la ficha va abajo de la persona: se la mira de un poco más lejos y se la
-      // deja más arriba, así el aro y la ficha entran entre la tarjeta y los controles
+      // en el teléfono la figurita va grande en el medio y tapa a la persona: se la mira de un
+      // poco más lejos, así al cerrarla se ve dónde está
       dist = E.vista === 'cancha' ? 75 : 95;
-      const arriba = $('panel').getBoundingClientRect().bottom;
-      const abajo = $('dock').getBoundingClientRect().top;
-      const aro = Math.max(34, 1.7 * 1.9 * 0.8 * stage.pxPorMetro(dist));
-      const tope = Math.max(arriba + 26, (arriba + abajo - (aro + 12 + notaH)) / 2);
-      alzar = (arriba + abajo) / 2 - (tope + aro / 2);
     }
-    stage.acercarA([T[o], T[o + 1] + 1, T[o + 2]], dist, 1300, alzar);
+    stage.acercarA([T[o], T[o + 1] + 1, T[o + 2]], dist, 1300);
     cerrarRes();
     q.blur();
   }

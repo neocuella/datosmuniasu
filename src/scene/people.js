@@ -175,9 +175,32 @@ uniform vec3 uDim;`,
   return mat;
 }
 
+/**
+ * La capa del muñeco de las sombras: la ven solo las cámaras de las sombras (el sol y las luces de
+ * las torres), no la de la maqueta.
+ */
+export const SOMBRA_GENTE = 2;
+
+/**
+ * El muñeco con el que la gente hace sombra: tres cajas (piernas, torso con los brazos, cabeza con
+ * el pelo) en vez de veinte. En el mapa de sombras un punto mide unos 10 cm, así que el detalle no
+ * se nota, y de noche cada muñequito se dibuja una vez por cada luz que hace sombra.
+ */
+function figuraSombra() {
+  return mergeGeometries([
+    new THREE.BoxGeometry(0.36, 0.66, 0.22).translate(0, 0.33, 0),
+    new THREE.BoxGeometry(0.52, 0.6, 0.28).translate(0, 0.96, 0),
+    new THREE.BoxGeometry(0.36, 0.56, 0.34).translate(0, 1.56, -0.01),
+  ]);
+}
+
 const suave = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
-export function createPeople(scene, N, { tuneles, sombras = true, quieto = false, personas = {} }) {
+/**
+ * `sombraAparte`: las sombras salen de figuraSombra(). Con VSM (Safari) no sirve: ahí three.js
+ * dibuja en el mapa de sombras también lo que solo las recibe, o sea el muñeco entero igual.
+ */
+export function createPeople(scene, N, { tuneles, sombras = true, sombraAparte = true, quieto = false, personas = {} }) {
   const geo = figura();
   const piel = new Float32Array(N * 3);
   const { estilo, pelo } = peinar(N, personas);
@@ -188,11 +211,18 @@ export function createPeople(scene, N, { tuneles, sombras = true, quieto = false
     c.set(PIEL[Math.floor(azar(i, 11) * PIEL.length)]).toArray(piel, i * 3);
     talla[i] = 0.93 + azar(i, 13) * 0.14;
   }
-  geo.setAttribute('aSkin', new THREE.InstancedBufferAttribute(piel, 3));
-  geo.setAttribute('aHair', new THREE.InstancedBufferAttribute(pelo, 3));
-  geo.setAttribute('aStyle', new THREE.InstancedBufferAttribute(estilo, 1));
-  const aGrupo = new THREE.InstancedBufferAttribute(grupo, 1);
-  geo.setAttribute('aGroup', aGrupo);
+  // Se dibujan solo los que están en la maqueta (o llegando, o yéndose), juntos al principio del
+  // InstancedMesh: la planilla de un mes trae unos 7.500 de los casi 11.000 que pasaron por todas,
+  // y en la portada no hay nadie. Así que lo que lee el shader va por lugar, no por persona:
+  // `ranura[i]` es el lugar de la persona i, o -1 si no se dibuja (ver acomodar()).
+  const gPiel = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3);
+  const gPelo = new THREE.InstancedBufferAttribute(new Float32Array(N * 3), 3);
+  const gEstilo = new THREE.InstancedBufferAttribute(new Float32Array(N), 1);
+  const gGrupo = new THREE.InstancedBufferAttribute(new Float32Array(N), 1);
+  geo.setAttribute('aSkin', gPiel);
+  geo.setAttribute('aHair', gPelo);
+  geo.setAttribute('aStyle', gEstilo);
+  geo.setAttribute('aGroup', gGrupo);
 
   const uHi = { value: -1 };
   const uDim = { value: new THREE.Color('#b4b8bf') }; // gris medio: sobre él resaltan tanto el blanco como los colores
@@ -209,22 +239,37 @@ export function createPeople(scene, N, { tuneles, sombras = true, quieto = false
   const mesh = new THREE.InstancedMesh(geo, mat, N);
   mesh.customDepthMaterial = sombra;
   mesh.frustumCulled = false;
-  mesh.castShadow = sombras;
+  mesh.castShadow = sombras && !sombraAparte;
   mesh.receiveShadow = sombras;
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(N * 3).fill(1), 3);
   mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
   scene.add(mesh);
 
-  // estado: actual, de dónde y adónde (x, y, z, giro, escala) + color
+  // el muñeco de las sombras: en el mismo lugar que cada muñequito (comparten las matrices)
+  let sombraDe = null;
+  if (sombras && sombraAparte) {
+    sombraDe = new THREE.InstancedMesh(figuraSombra(), new THREE.MeshBasicMaterial(), N);
+    sombraDe.instanceMatrix = mesh.instanceMatrix;
+    sombraDe.layers.set(SOMBRA_GENTE);
+    sombraDe.castShadow = true;
+    sombraDe.frustumCulled = false;
+    scene.add(sombraDe);
+  }
+
+  // estado, por persona: actual, de dónde y adónde (x, y, z, giro, escala) + color
   const cur = new Float32Array(N * CAMPOS);
   const de = new Float32Array(N * CAMPOS);
   const a = new Float32Array(N * CAMPOS);
+  const col = new Float32Array(N * 3).fill(1);
   const colDe = new Float32Array(N * 3).fill(1);
   const colA = new Float32Array(N * 3).fill(1);
   const espera = new Float32Array(N);
   const dura = new Float32Array(N);
   const salto = new Float32Array(N);
+  // y por lugar en el InstancedMesh
+  const ranura = new Int32Array(N).fill(-1);
+  let enUso = 0;
   const M = mesh.instanceMatrix.array;
   const C = mesh.instanceColor.array;
   M.fill(0);
@@ -232,9 +277,52 @@ export function createPeople(scene, N, { tuneles, sombras = true, quieto = false
   let fin = 0;
   let andando = false;
   let pendiente = false;
+  acomodar(() => false); // al principio no hay nadie
+
+  /** Que la placa de video reciba lo que hay en los lugares en uso (lo de después no se dibuja). */
+  function subir(attr, ancho) {
+    attr.clearUpdateRanges();
+    attr.addUpdateRange(0, Math.max(1, enUso) * ancho);
+    attr.needsUpdate = true;
+  }
+
+  /**
+   * Junta al principio, en el orden de la planilla, a los que `usa(i)` dice que se ven, y copia lo
+   * de cada uno a su lugar. Se llama al mandar a todos a otro lado y cuando terminan de llegar.
+   */
+  function acomodar(usa) {
+    enUso = 0;
+    for (let i = 0; i < N; i++) {
+      if (!usa(i)) {
+        ranura[i] = -1;
+        continue;
+      }
+      const k = enUso++;
+      ranura[i] = k;
+      gPiel.array.set(piel.subarray(i * 3, i * 3 + 3), k * 3);
+      gPelo.array.set(pelo.subarray(i * 3, i * 3 + 3), k * 3);
+      gEstilo.array[k] = estilo[i];
+      gGrupo.array[k] = grupo[i];
+      C.set(col.subarray(i * 3, i * 3 + 3), k * 3);
+      const o = i * CAMPOS;
+      escribir(i, cur[o], cur[o + 1], cur[o + 2], cur[o + 3], cur[o + 4]);
+    }
+    for (const m of [mesh, sombraDe]) {
+      if (!m) continue;
+      m.count = enUso;
+      m.visible = enUso > 0;
+    }
+    subir(gPiel, 3);
+    subir(gPelo, 3);
+    subir(gEstilo, 1);
+    subir(gGrupo, 1);
+    subir(mesh.instanceMatrix, 16);
+    subir(mesh.instanceColor, 3);
+  }
 
   function escribir(i, x, y, z, giro, esc) {
-    const o = i * 16;
+    if (ranura[i] < 0) return;
+    const o = ranura[i] * 16;
     const e = esc * talla[i];
     const cs = Math.cos(giro) * e;
     const sn = Math.sin(giro) * e;
@@ -260,9 +348,9 @@ export function createPeople(scene, N, { tuneles, sombras = true, quieto = false
       const estaba = cur[o + 4] > 0.01;
       const estara = T[o + 4] > 0.01;
       grupo[i] = grupos[i];
-      colDe[i * 3] = C[i * 3];
-      colDe[i * 3 + 1] = C[i * 3 + 1];
-      colDe[i * 3 + 2] = C[i * 3 + 2];
+      colDe[i * 3] = col[i * 3];
+      colDe[i * 3 + 1] = col[i * 3 + 1];
+      colDe[i * 3 + 2] = col[i * 3 + 2];
       colA.set(estara ? colores.subarray(i * 3, i * 3 + 3) : colDe.subarray(i * 3, i * 3 + 3), i * 3);
       for (let k = 0; k < CAMPOS; k++) {
         de[o + k] = cur[o + k];
@@ -307,7 +395,8 @@ export function createPeople(scene, N, { tuneles, sombras = true, quieto = false
       dura[i] = Math.min(1.7, 0.7 + dist * 0.009) * (0.85 + azar(i, 24) * 0.3);
       salto[i] = dist < 0.3 ? 0 : Math.min(2.2, 0.35 + dist * 0.03);
     }
-    aGrupo.needsUpdate = true;
+    // se dibujan los que están o van a estar: los que se van, hasta que terminen de irse
+    acomodar((i) => cur[i * CAMPOS + 4] > 0.01 || a[i * CAMPOS + 4] > 0.01);
     pendiente = true;
     if (ya || quieto) {
       for (let i = 0; i < N; i++) {
@@ -354,14 +443,17 @@ export function createPeople(scene, N, { tuneles, sombras = true, quieto = false
       cur[o + 4] = esc;
       escribir(i, x, cur[o + 1], z, giro, esc);
       const k = Math.min(1, t * 2.5);
-      C[i * 3] = colDe[i * 3] + (colA[i * 3] - colDe[i * 3]) * k;
-      C[i * 3 + 1] = colDe[i * 3 + 1] + (colA[i * 3 + 1] - colDe[i * 3 + 1]) * k;
-      C[i * 3 + 2] = colDe[i * 3 + 2] + (colA[i * 3 + 2] - colDe[i * 3 + 2]) * k;
+      for (let j = i * 3; j < i * 3 + 3; j++) col[j] = colDe[j] + (colA[j] - colDe[j]) * k;
+      if (ranura[i] >= 0) C.set(col.subarray(i * 3, i * 3 + 3), ranura[i] * 3);
       if (t === 1) dura[i] = 0;
     }
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.instanceColor.needsUpdate = true;
-    if (ultimo) andando = false;
+    if (ultimo) {
+      andando = false;
+      acomodar((i) => cur[i * CAMPOS + 4] > 0.01); // los que se fueron dejan de dibujarse
+    } else {
+      subir(mesh.instanceMatrix, 16);
+      subir(mesh.instanceColor, 3);
+    }
     return true;
   }
 

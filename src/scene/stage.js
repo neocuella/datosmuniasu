@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 import { FONDO } from './barrio.js';
+import { SOMBRA_GENTE } from './people.js';
 
 const CIELO = FONDO; // el barrio se funde en este color: no hay cielo, hay papel
 const FOV = 20;
@@ -80,6 +81,7 @@ export function createStage(canvas, { liviano = false, quieto = false } = {}) {
   sol.shadow.bias = -0.0004;
   sol.shadow.normalBias = 0.06;
   sol.shadow.radius = 2.5;
+  sol.shadow.camera.layers.enable(SOMBRA_GENTE); // la gente hace sombra con un muñeco más simple
   scene.add(sol);
 
   const controls = new OrbitControls(camera, canvas);

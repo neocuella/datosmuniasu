@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 
 import { FAROL, FONDO } from './barrio.js';
+import { SOMBRA_GENTE } from './people.js';
 import { SOLO_TORRES } from './stadium.js';
 
 const DIA = { fondo: FONDO, cielo: '#f1f6ff', suelo: '#d9d3c6', hemi: 1.42, sol: 2.0, focos: 0.55 };
@@ -188,6 +189,7 @@ export function crearNoche(stage, focos, { liviano = false, quieto = false } = {
     s.shadow.normalBias = 0.06;
     s.shadow.radius = 2;
     s.shadow.camera.layers.enable(SOLO_TORRES); // el telón y las gradas hacen sombra solo para las torres
+    s.shadow.camera.layers.enable(SOMBRA_GENTE);
     s.visible = false;
     // lo que se ve de la luz: el brillo de los reflectores, el resplandor y el haz
     // con materiales propios: al armar el estadio las torres se prenden de a una (ver armado.js)
@@ -231,6 +233,7 @@ export function crearNoche(stage, focos, { liviano = false, quieto = false } = {
     s.shadow.normalBias = 0.08;
     s.shadow.radius = 3;
     s.shadow.camera.layers.enable(SOLO_TORRES);
+    s.shadow.camera.layers.enable(SOMBRA_GENTE);
     s.visible = false;
     scene.add(s, s.target);
     return s;
