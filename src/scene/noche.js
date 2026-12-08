@@ -264,6 +264,8 @@ export function crearNoche(stage, focos, { liviano = false, quieto = false } = {
   let faroles = null; // el alumbrado público, cuando llega el barrio
   let desdeFaroles = 0;
   let farolas = []; // las luces de verdad de los faroles de cerca del estadio
+  let caida = null; // el reloj de la caída del barrio: cada farola alumbra recién cuando su farol cayó
+  let caidaAntes = null;
 
   /** Prende o apaga luces enteras (eso recompila): solo en las puntas del pasaje. */
   function luces() {
@@ -314,11 +316,17 @@ export function crearNoche(stage, focos, { liviano = false, quieto = false } = {
     if (faroles) {
       const v = faroles.prendidos.value;
       faroles.cabezas.emissiveIntensity = 2.4 * v;
-      for (const f of farolas) f.intensity = v >= f.userData.prende ? FAROL_LUZ.intensidad : 0;
+      const r = caida ? caida.value : Infinity;
+      for (const f of farolas) f.intensity = v >= f.userData.prende && r >= f.userData.llega ? FAROL_LUZ.intensidad : 0;
     }
   }
 
   stage.alTick((ahora) => {
+    // mientras caen las casas (ver armado.js), las farolas se prenden cuando llega su farol
+    if (caida && caida.value !== caidaAntes) {
+      caidaAntes = caida.value;
+      aplicar();
+    }
     if (!pasaje) return false;
     if (!t0) t0 = ahora;
     const ms = ahora - t0;
@@ -416,10 +424,12 @@ export function crearNoche(stage, focos, { liviano = false, quieto = false } = {
       faroles = b.faroles;
       faroles.prendidos.value = pasaje ? desdeFaroles : meta;
       for (const m of faroles.luces) m.visible = t > 0;
-      farolas = faroles.cerca.map(({ punto, prende }) => {
+      caida = b.caida.reloj;
+      farolas = faroles.cerca.map(({ punto, prende, llega }) => {
         const f = new THREE.PointLight(FAROL.color, 0, FAROL_LUZ.distancia, FAROL_LUZ.caida);
         f.position.copy(punto);
         f.userData.prende = prende;
+        f.userData.llega = llega;
         f.visible = t > 0;
         scene.add(f);
         return f;

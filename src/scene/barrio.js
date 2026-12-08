@@ -691,7 +691,8 @@ function faroles(lista, fundido, renderer, entradas) {
     o.updateMatrix();
     o.scale.set(1, 1, 1);
     manchas.setMatrixAt(i, o.matrix);
-    cerca.push({ i, d: Math.hypot(x, z), punto: new THREE.Vector3(lx, Y_SUELO + FAROL.alto - 0.4, lz), prende: prende[i] });
+    // `llega`: cuándo termina de caer (en el reloj de la caída), para no alumbrar antes
+    cerca.push({ i, d: Math.hypot(x, z), punto: new THREE.Vector3(lx, Y_SUELO + FAROL.alto - 0.4, lz), prende: prende[i], llega: cae[i] + CAIDA.dura });
   });
   for (const m of [postes, cabezas, brillos, manchas]) m.computeBoundingSphere();
   brillos.frustumCulled = manchas.frustumCulled = false; // se agrandan en el shader
