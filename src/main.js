@@ -1418,7 +1418,7 @@ ${comp ? `<div class="nota-des"><p class="des-t">Cuánto cambió</p>${comp}</div
 <tr><th>Planilla mensual</th><td>Un PDF por mes. Una fila por cada concepto pagado a cada persona (sueldo, bonificaciones, extras), con el monto, la cédula, el nombre, el vínculo, la dependencia, el cargo y el año de ingreso.</td></tr>
 <tr><th>Archivo</th><td>No es otro dato: es la misma planilla mensual de los años más viejos, guardada en otra página del portal.</td></tr>
 <tr><th>Resumen de salarios anual</th><td>Un PDF por año. Una fila por cédula y concepto con lo cobrado en cada uno de los doce meses. No trae nombre, dependencia, cargo ni vínculo. De los años anteriores a las planillas mensuales es lo único que hay.</td></tr>
-<tr><th>Visor</th><td>La planilla del último mes publicado, para buscar y bajar en CSV, con los mismos datos que la mensual. Por ahora ese mes no sale en PDF: la página de HESAKA lleva directo al visor.</td></tr>
+<tr><th>Visor</th><td>La planilla del último mes publicado, con los mismos datos que la mensual, para buscar y bajar en CSV. De ahí sale la de ${periodoLargo(d.meses.at(-1))}, la más nueva que se ve acá.</td></tr>
 </table>
 <p>La planilla mensual y el resumen anual cuentan la misma plata de dos maneras. La mensual dice quién es cada persona y dónde trabaja; el resumen deja ver el año entero de un vistazo. Los totales de cada mes coinciden entre las dos fuentes, salvo diferencias chicas en dos meses de los más viejos.</p>
 <h3>Cómo se cuenta acá</h3>
