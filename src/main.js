@@ -1336,12 +1336,17 @@ ${comp ? `<div class="nota-des"><p class="des-t">Cuánto cambió</p>${comp}</div
   const sinSexo = d.sexo.reduce((a, x) => a + (x < 0 ? 1 : 0), 0);
   // meses de los años que se pueden elegir que solo están en el resumen anual
   const sinPlanilla = d.serie.filter((x) => x.f === 'resumen' && d.fotos.some((f) => anioDe(f) === anioDe(x.p))).map((x) => periodoLargo(x.p));
-  // los comentarios van a los formularios del repositorio en GitHub (.github/ISSUE_TEMPLATE/); la
-  // dirección sale de "bugs" en package.json y, mientras no esté, no se muestra nada
+  // el repositorio sale de "repository" en package.json y los comentarios van a sus formularios
+  // (.github/ISSUE_TEMPLATE/), con la dirección de "bugs"; lo que no esté, no se muestra
+  const repo = String(pkg.repository?.url ?? pkg.repository ?? '').replace(/^git\+/, '').replace(/\.git$/, '').replace(/\/+$/, '');
   const issues = pkg.bugs?.url?.replace(/\/+$/, '');
-  const comentar = issues
-    ? `<p>Es un proyecto educativo y de código abierto. Si encontrás un error o tenés una idea, <a href="${issues}/new/choose" target="_blank" rel="noopener">contalo en GitHub</a>: hay un formulario para comentarios y otro para errores en los datos.</p>`
+  const enRepo = /^https?:\/\//.test(repo)
+    ? `: el código y los datos ya armados están en <a href="${repo}" target="_blank" rel="noopener">${repo.replace(/^https?:\/\/(www\.)?/, '')}</a>`
     : '';
+  const enIssues = issues
+    ? ` Si encontrás un error o tenés una idea, <a href="${issues}/new/choose" target="_blank" rel="noopener">contalo en GitHub</a>: hay un formulario para comentarios y otro para errores en los datos.`
+    : '';
+  const comentar = enRepo || enIssues ? `<p>Es un proyecto educativo y de código abierto${enRepo}.${enIssues}</p>` : '';
   $('about-lede').innerHTML = `<p>Este sitio muestra, persona por persona, la planilla de salarios que la Municipalidad de Asunción publica en su portal de datos abiertos <a href="${d.meta.url}" target="_blank" rel="noopener">HESAKA</a>. Cada muñequito es una persona de la planilla, con el nombre tal como lo publica la Municipalidad; las cédulas no se muestran. El color de la piel y del pelo es al azar y no significa nada.</p>${comentar}`;
   $('about-body').innerHTML = `
 <h3>Qué publica HESAKA</h3>

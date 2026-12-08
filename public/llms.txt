@@ -1,4 +1,4 @@
-# ¿Cuántos trabajan en la Muni de Asunción?
+# Visualización de salarios de la Municipalidad de Asunción
 
 > Proyecto educativo: una visualización 3D de la planilla de salarios que la Municipalidad de Asunción (Paraguay) publica en su portal de datos abiertos HESAKA. Cada persona que cobra es un muñequito parado en la cancha del estadio Defensores del Chaco, mes por mes desde enero de 2018.
 
