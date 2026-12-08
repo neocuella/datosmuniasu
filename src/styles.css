@@ -1353,6 +1353,34 @@ button.fila[aria-pressed='true'] {
     --sombra: 0;
   }
 }
+/* la cruz para cerrar la figurita: solo en el teléfono, donde la figurita tapa la cancha */
+.fig-cerrar {
+  display: none;
+  place-items: center;
+  position: absolute;
+  top: -14px;
+  right: -14px;
+  z-index: 6;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  background: var(--ink);
+  color: #fff;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 2px 8px rgba(23, 22, 28, 0.35);
+  cursor: pointer;
+}
+.fig-cerrar svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+.fig-cerrar:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 /* el botón de dar vuelta (para el teclado y el lector de pantalla) ocupa esa esquina, sin verse */
 .fig-btn {
   position: absolute;
@@ -1924,26 +1952,46 @@ button.fila[aria-pressed='true'] {
   .nota {
     --fig-w: 204px;
   }
-  .fig-foto-w {
+  /* la figurita chica, la que asoma al tocar a alguien: letra más chica. Fijada va grande (main.js
+     le da el ancho) y con la letra de siempre */
+  .nota:not(.fija) .fig-foto-w {
     min-height: 164px; /* el nombre en dos renglones y el año, sin pisarse */
   }
-  .tira {
+  .nota:not(.fija) .tira {
     padding: 2px 11px 2px 5px;
   }
-  .fig-anio small {
+  .nota:not(.fija) .fig-anio small {
     font-size: 0.62rem;
   }
-  .fig-plata b {
+  .nota:not(.fija) .fig-plata b {
     font-size: 1.35rem;
   }
-  .fig-dorso {
+  .nota:not(.fija) .fig-dorso {
     padding: 12px 12px 10px;
   }
-  .fig-anio b {
+  .nota:not(.fija) .fig-anio b {
     font-size: 1.7rem;
   }
-  .fig-nom .ap {
+  .nota:not(.fija) .fig-nom .ap {
     font-size: 1.6rem;
+  }
+  /* fijada, por encima de los botones del mapa, y con una cruz para cerrarla */
+  .nota.fija {
+    z-index: 30;
+  }
+  .nota.fija .fig-cerrar {
+    display: grid;
+  }
+  /* lo que queda en la esquina de arriba a la derecha, corrido para que la cruz no lo tape */
+  .nota.fija .fig-nom {
+    right: 30px;
+  }
+  .nota.fija .fig-dt {
+    padding-right: 30px;
+  }
+  /* mientras está abierta, los botones del mapa se esconden: no hay lugar al costado */
+  .app:has(.nota.fija:not([hidden])) .nav {
+    visibility: hidden;
   }
 }
 
