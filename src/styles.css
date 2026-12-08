@@ -1759,6 +1759,17 @@ button.fila[aria-pressed='true'] {
   height: 1.1em;
   fill: currentColor;
 }
+/* el usuario de X: el ícono y, al lado, @usuario, sin separarse */
+.about-body .con-ico {
+  white-space: nowrap;
+}
+.about-body .con-ico svg {
+  width: 0.95em;
+  height: 0.95em;
+  margin-right: 4px;
+  fill: currentColor;
+  vertical-align: -0.1em;
+}
 .about-body table {
   width: 100%;
   margin-top: 10px;

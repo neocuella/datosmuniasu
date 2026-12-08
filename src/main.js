@@ -1443,18 +1443,18 @@ ${comp ? `<div class="nota-des"><p class="des-t">Cuánto cambió</p>${comp}</div
     : '';
   const comentar = enRepo || enIssues ? `<p>Es un proyecto educativo y de código abierto${enRepo || '.'}${enIssues}</p>` : '';
   // quién lo hizo: "author" en package.json, como { name, url } o como texto ("Nombre (url)"); si la
-  // dirección es un perfil de X, va el ícono
+  // dirección es un perfil de X, va solo el usuario de X, con el ícono, en lugar del nombre
   const autor =
     typeof pkg.author === 'string'
       ? { name: pkg.author.replace(/\s*[<(].*$/, ''), url: pkg.author.match(/\(([^)]+)\)/)?.[1] }
       : pkg.author || {};
   const enX = autor.url?.match(/^https?:\/\/(?:www\.)?(?:x|twitter)\.com\/(\w+)/)?.[1];
   const deAutor = enX
-    ? `<span class="junto"><b>${autor.name}</b> <a class="ico" href="${autor.url}" target="_blank" rel="noopener" aria-label="${autor.name} en X (@${enX})" title="@${enX} en X">${ICONO_X}</a></span>`
+    ? `<a class="con-ico" href="${autor.url}" target="_blank" rel="noopener" aria-label="@${enX} en X">${ICONO_X}@${enX}</a>`
     : autor.url
       ? `<a href="${autor.url}" target="_blank" rel="noopener">${autor.name}</a>`
       : `<b>${autor.name}</b>`;
-  const credito = autor.name ? `<p>Hecho por ${deAutor}</p>` : '';
+  const credito = enX || autor.name ? `<p>Hecho por ${deAutor}</p>` : '';
   $('about-lede').innerHTML = `<p>Este sitio muestra, persona por persona, la planilla de salarios que la Municipalidad de Asunción publica en su portal de datos abiertos <a href="${d.meta.url}" target="_blank" rel="noopener">HESAKA</a>. Cada muñequito es una persona de la planilla, con el nombre tal como lo publica la Municipalidad; las cédulas no se muestran. El color de la piel y del pelo es al azar y no significa nada.</p>${comentar}${credito}`;
   $('about-body').innerHTML = `
 <h3>Qué publica HESAKA</h3>

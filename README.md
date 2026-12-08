@@ -56,7 +56,7 @@ Antes de publicarlo, completá en `package.json`:
   `https://github.com/usuario/repo/issues`), para el enlace a los comentarios de "Sobre los datos".
   Sin ella, ese enlace no aparece.
 - `author`: tu nombre (`name`) y, si querés, tu perfil en X (`url`), para el "Hecho por" de "Sobre
-  los datos". Sin él, no aparece.
+  los datos": con el perfil de X dice tu usuario de X; sin él, tu nombre. Sin `author`, no aparece.
 
 ## De dónde salen los datos
 
