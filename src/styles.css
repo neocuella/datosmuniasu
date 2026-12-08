@@ -298,8 +298,40 @@ button {
 }
 .intro-pie .intro-src {
   max-width: none;
-  text-align: center;
+  text-align: left;
   pointer-events: auto;
+}
+/* en un renglón: la fuente a la izquierda; GitHub y X, solo los íconos, a la derecha */
+.intro-pie {
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+.intro-redes {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  margin-right: -8px;
+  pointer-events: auto;
+}
+.intro-redes a {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  color: var(--ink);
+  opacity: 0.75;
+  transition: opacity 0.15s;
+}
+.intro-redes a:hover,
+.intro-redes a:focus-visible {
+  opacity: 1;
+}
+.intro-redes svg {
+  fill: currentColor;
+}
+[data-hora='noche'] .intro-redes a {
+  color: #fff;
 }
 
 /* de noche (la portada arranca así): el título en claro sobre el cielo oscuro de la escena */
@@ -1704,7 +1736,7 @@ button.fila[aria-pressed='true'] {
     text-align: center;
   }
   /* la tarjeta va arriba, a todo lo ancho: el número y la frase en un renglón, el buscador y los
-     grupos como pastillas que se corren de costado */
+     grupos en una grilla de celdas */
   .panel {
     top: calc(var(--gap) + env(safe-area-inset-top));
     right: var(--gap);
@@ -1762,19 +1794,18 @@ button.fila[aria-pressed='true'] {
   .ley-tabla .fila-cab {
     display: none;
   }
-  /* los grupos, en celdas pegadas como los años de abajo */
+  /* los grupos, en celdas pegadas como los años de abajo: una grilla que baja en renglones, así
+     ninguno queda cortado contra el borde. Cada celda se corre un borde arriba y a la izquierda para
+     pisar el de la vecina */
   .ley-tabla {
-    display: flex;
-    padding: 8px 14px 0;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .ley-tabla::-webkit-scrollbar {
-    display: none;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    padding: calc(8px + var(--rejilla-w)) 14px 0 calc(14px + var(--rejilla-w));
   }
   .fila {
-    flex: none;
+    min-width: 0;
     width: auto;
+    margin: calc(-1 * var(--rejilla-w)) 0 0 calc(-1 * var(--rejilla-w));
     display: flex;
     gap: 2px;
     min-height: 0;
@@ -1784,15 +1815,16 @@ button.fila[aria-pressed='true'] {
     font-size: 0.78rem;
     white-space: nowrap;
   }
-  .fila + .fila {
-    margin-left: calc(-1 * var(--rejilla-w));
-  }
   .fila > * {
     padding: 2px 3px;
   }
+  /* el nombre largo se corta con puntos; entero está en el cartel de la cancha */
   .fila .nom {
     display: block;
-    overflow: visible;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     margin-block: 0;
     padding-block: 2px;
   }
@@ -1833,9 +1865,14 @@ button.fila[aria-pressed='true'] {
     letter-spacing: 0;
   }
   .hoja {
+    flex: 1 0 auto; /* si no entran todas en un renglón, bajan a otro y cada renglón llena el ancho */
     min-height: 34px;
     padding-inline: 10px;
     font-size: 0.8rem;
+  }
+  .hojas {
+    flex-wrap: wrap;
+    overflow: visible;
   }
   /* en el teléfono la ficha no puede crecer tanto: cada concepto en un renglón */
   .nota-des li span,
@@ -1867,6 +1904,20 @@ button.fila[aria-pressed='true'] {
   }
   .fig-nom .ap {
     font-size: 1.6rem;
+  }
+}
+
+/* ---------- teléfonos: los grupos van de a dos por renglón ---------- */
+@media (max-width: 599px) {
+  .ley-tabla {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-right: 10px;
+    padding-left: calc(10px + var(--rejilla-w));
+  }
+  /* a lo ancho de un teléfono, el porcentaje le come el lugar al nombre: queda la cantidad (la parte de
+     cada grupo ya se ve en la cancha) */
+  .fila .pc {
+    display: none;
   }
 }
 

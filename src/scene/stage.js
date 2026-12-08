@@ -56,7 +56,11 @@ export function createStage(canvas, { liviano = false, quieto = false } = {}) {
   const dpr = Math.min(window.devicePixelRatio || 1, liviano ? 1.5 : 2);
   renderer.setPixelRatio(dpr);
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
+  // Safari (iPhone, iPad y Mac) falla con PCFShadowMap: toma todo como en sombra y el estadio de día
+  // queda gris. VSM sí le funciona; en el resto de los navegadores se queda PCF.
+  const ua = navigator.userAgent;
+  const webkit = /AppleWebKit/.test(ua) && !/Chrome|Chromium|Edg|OPR|Firefox/.test(ua);
+  renderer.shadowMap.type = webkit ? THREE.VSMShadowMap : THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
 
   const scene = new THREE.Scene();
