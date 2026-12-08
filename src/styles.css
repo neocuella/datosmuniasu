@@ -233,7 +233,7 @@ button {
 /* título grande arriba, centrado; el estadio se encuadra en lo que queda debajo */
 .intro {
   position: absolute;
-  inset: 0 0 auto;
+  inset: 0;
   pointer-events: none;
   transition: opacity 0.45s ease, transform 0.45s ease;
 }
@@ -286,6 +286,21 @@ button {
   color: var(--ink);
   font-weight: 600;
 }
+/* abajo de todo, la fuente y los meses, sobre un velo del color del cielo para que se lean encima
+   de la escena (el velo no ataja el mouse: la cancha se puede seguir girando por debajo) */
+.intro-pie {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  justify-content: center;
+  padding: 40px clamp(16px, 5vw, 64px) calc(clamp(14px, 3vh, 24px) + env(safe-area-inset-bottom));
+  background: linear-gradient(rgba(235, 230, 219, 0), var(--sky) 75%);
+}
+.intro-pie .intro-src {
+  max-width: none;
+  text-align: center;
+  pointer-events: auto;
+}
 
 /* de noche (la portada arranca así): el título en claro sobre el cielo oscuro de la escena */
 [data-hora='noche'] body {
@@ -301,6 +316,9 @@ button {
 }
 [data-hora='noche'] .intro-src a {
   color: #fff;
+}
+[data-hora='noche'] .intro-pie {
+  background: linear-gradient(rgba(23, 32, 51, 0), var(--sky-noche) 75%);
 }
 
 /* ---------- la tarjeta: cuántos son y, debajo, qué significa cada color ---------- */
