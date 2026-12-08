@@ -10,6 +10,7 @@ import { createStage } from './scene/stage.js';
 import { buildStadium, FORMA, ANCHO_BUTACA } from './scene/stadium.js';
 import { createPeople } from './scene/people.js';
 import { crearBarrio } from './scene/barrio.js';
+import { crearArmado } from './scene/armado.js';
 import { crearNoche } from './scene/noche.js';
 import { crearRetrato, RETRATO } from './scene/retrato.js';
 import { cargarDesglose, filasDe } from './lib/desglose.js';
@@ -57,9 +58,15 @@ async function main() {
   avance();
   const est = buildStadium(stage.scene, inicio, { aniso: stage.aniso });
   const noche = crearNoche(stage, est.focos, { liviano, quieto });
+  // la maqueta se arma pieza por pieza mientras llega la planilla
+  const armado = crearArmado(stage, est, noche, { quieto, pausado: import.meta.env.DEV && location.search.includes('armado=pausa') });
+  if (import.meta.env.DEV) window.__armado = armado;
   // el barrio llega después: si tarda o falla, el estadio ya está
-  crearBarrio(stage.scene)
-    .then((b) => noche.barrio(b))
+  crearBarrio(stage, { base: est.mesa, entradas: est.entradas })
+    .then((b) => {
+      noche.barrio(b);
+      armado.barrio(b);
+    })
     .catch((e) => console.warn('sin barrio', e));
   // la portada: de noche, con las torres prendidas, girando sola mientras llega la planilla
   const portada = () => stage.encuadre({ w: 2 * est.mesa.semiX, d: 2 * est.mesa.semiZ, h: 30, elev: 30, az: -0.55, centro: [0, 6, 0], aire: 0.92 });
@@ -254,7 +261,7 @@ async function main() {
   function dibujarHud(lento) {
     const { s } = actual;
     contar(s.n, quieto ? 0 : lento ? 3100 : 700);
-    $('hud-sub').textContent = `cobraron en ${periodoLargo(s.periodo)}`;
+    $('hud-sub').textContent = `${s.n === 1 ? 'persona' : 'personas'} en ${periodoLargo(s.periodo)}`;
     // cada dato en su celda: la cifra arriba y, debajo, qué es
     const [cifra, unidad] = millones(s.total).split(' ');
     $('hud-plata').innerHTML = `<b>Gs. ${cifra}</b><small>${unidad} en total</small>`;
@@ -1287,12 +1294,49 @@ ${comp ? `<div class="nota-des"><p class="des-t">Cuánto cambió</p>${comp}</div
   function hora(deNoche, opciones) {
     noche.poner(deNoche, opciones);
     document.documentElement.dataset.hora = deNoche ? 'noche' : 'dia';
+    botonHora(deNoche);
+  }
+  /** `espera`: ya se apretó, pero la maqueta cambia cuando llegue la gente. */
+  function botonHora(deNoche, espera = false) {
     const b = $('nav-luz');
     b.setAttribute('aria-pressed', String(deNoche));
     b.setAttribute('aria-label', deNoche ? 'De día' : 'De noche, con las luces de las torres');
-    b.dataset.tip = deNoche ? 'De día' : 'De noche';
+    b.dataset.tip = espera
+      ? `Se hace de ${deNoche ? 'noche' : 'día'} cuando termine de moverse la gente`
+      : deNoche
+        ? 'De día'
+        : 'De noche';
+    b.classList.toggle('espera', espera);
   }
-  $('nav-luz').addEventListener('click', () => hora(!noche.es));
+  // Mientras la gente camina (entrando a la cancha, yendo a la gradería) la hora no cambia: el pasaje
+  // y la caminata juntos traban la maqueta. El botón cambia ya, late mientras espera y no se puede
+  // volver a apretar hasta que la maqueta termina de cambiar.
+  const luzBtn = $('nav-luz');
+  let horaQueda = null; // la hora que se pidió y todavía no se puso
+  const tipAlDia = () => {
+    if (tipDe === luzBtn && !tip.hidden) mostrarTip(luzBtn);
+  };
+  luzBtn.addEventListener('click', () => {
+    if (luzBtn.getAttribute('aria-disabled') === 'true') return;
+    const quiere = !noche.es;
+    luzBtn.setAttribute('aria-disabled', 'true');
+    if (gente.andando) {
+      horaQueda = quiere;
+      botonHora(quiere, true);
+    } else hora(quiere);
+    tipAlDia();
+  });
+  stage.alTick(() => {
+    if (horaQueda !== null && !gente.andando) {
+      const h = horaQueda;
+      horaQueda = null;
+      hora(h);
+      tipAlDia();
+    } else if (horaQueda === null && !noche.cambiando && luzBtn.getAttribute('aria-disabled') === 'true') {
+      luzBtn.removeAttribute('aria-disabled');
+    }
+    return false;
+  });
   window.addEventListener('keydown', (e) => {
     if (!E.adentro || e.target.closest?.('select, dialog, input')) return;
     if (e.key === 'Escape') return ocultarNota();
@@ -1423,6 +1467,7 @@ ${d.anual.map((a) => `<tr><td>${a.anio}</td><td>${fmtInt(a.n)}</td><td>Gs. ${mil
   entrar.addEventListener('click', () => {
     if (E.adentro) return;
     E.adentro = true;
+    armado.apurar();
     $('intro').classList.add('fuera');
     setTimeout(() => {
       $('intro').hidden = true;
@@ -1435,7 +1480,7 @@ ${d.anual.map((a) => `<tr><td>${a.anio}</td><td>${fmtInt(a.n)}</td><td>Gs. ${mil
     setTimeout(() => pedirDesglose(E.foto), 1500);
   });
 
-  if (import.meta.env.DEV) window.__muni = { d, E, stage, gente, est, pintar, VISTAS, noche };
+  if (import.meta.env.DEV) window.__muni = { d, E, stage, gente, est, pintar, VISTAS, noche, armado };
 }
 
 main();

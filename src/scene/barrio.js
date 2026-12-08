@@ -6,6 +6,7 @@
 // cada material se va fundiendo con el fondo según lo lejos que esté del medio de la cancha.
 
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /** El color del fondo: todo el barrio termina en él, sin borde. */
 export const FONDO = '#ebe6db';
@@ -79,15 +80,64 @@ function azar(i, k) {
   return s - Math.floor(s);
 }
 
-/** Lambert que se funde con el fondo con la distancia, en el mismo espacio de color que el fondo. */
-function material(opciones, fundido) {
+/**
+ * Al cargar, las casas, sus ventanas y los árboles caen del cielo, de a una y de adentro para afuera
+ * (ver armado.js): cada una empieza a caer `retraso` segundos después que el barrio, desde `alto`
+ * metros, y tarda `dura`. El piso y las calles aparecen de a poco, antes.
+ */
+const CAIDA = { alto: 22, dura: 0.55, desde: 110, vel: 230, azar: 0.35 };
+let ultima = 0; // la que cae última
+const retraso = (x, z, i) => {
+  const d = Math.max(0, (Math.hypot(x, z) - CAIDA.desde) / CAIDA.vel) + azar(i, 9) * CAIDA.azar;
+  ultima = Math.max(ultima, d);
+  return d;
+};
+
+const CAER = `
+  #ifdef CAE
+    float kc = (uReloj - aCae) / ${CAIDA.dura.toFixed(3)};
+    float dy = 0.0;
+    if (kc < 0.0) transformed = vec3(0.0); // todavía no: un punto, no se dibuja
+    else if (kc < 0.72) dy = ${CAIDA.alto.toFixed(1)} * (1.0 - kc * kc / 0.5184);
+    else if (kc < 1.0) dy = 0.5 * sin(3.14159 * (kc - 0.72) / 0.28); // un saltito al llegar
+    #ifdef USE_INSTANCING
+      dy /= length(instanceMatrix[1].xyz); // los árboles están escalados
+    #endif
+    transformed.y += dy;
+  #endif`;
+
+const SIN_TORRES = THREE.ShaderChunk.lights_fragment_begin.replace('#if ( NUM_SPOT_LIGHTS > 0 ) && defined( RE_Direct )', '#if 0');
+if (SIN_TORRES === THREE.ShaderChunk.lights_fragment_begin) console.warn('barrio: no se pudieron sacar las luces de las torres');
+
+/**
+ * Lambert que se funde con el fondo con la distancia, en el mismo espacio de color que el fondo.
+ * `cae`: la geometría trae `aCae` (ver CAIDA); si no, aparece con `fundido.ver`.
+ */
+function material(opciones, fundido, cae = false, ventana = false) {
   const m = new THREE.MeshLambertMaterial(opciones);
+  m.defines = {};
+  if (cae) m.defines.CAE = '';
+  if (ventana) m.defines.VENTANA = '';
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uFondo = fundido.color;
     sh.uniforms.uCerca = fundido.cerca;
     sh.uniforms.uLejos = fundido.lejos;
+    sh.uniforms.uReloj = fundido.reloj;
+    sh.uniforms.uVer = fundido.ver;
+    sh.uniforms.uPrendidas = fundido.prendidas;
+    conFaroles(sh, fundido);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vPiso;')
+      .replace(
+        '#include <common>',
+        '#include <common>\nvarying vec2 vPiso;\nuniform float uReloj;\nattribute float aCae;\n#ifdef VENTANA\nuniform float uPrendidas;\nattribute float aPrende;\nvarying float vLuz;\n#endif',
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>${CAER}
+        #ifdef VENTANA
+          vLuz = step(aPrende, uPrendidas); // cada casa prende la luz cuando le toca
+        #endif`,
+      )
       .replace(
         '#include <project_vertex>',
         `#include <project_vertex>
@@ -98,11 +148,27 @@ function material(opciones, fundido) {
         vPiso = (modelMatrix * piso).xz;`,
       );
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vPiso;\nuniform vec3 uFondo;\nuniform float uCerca;\nuniform float uLejos;')
+      .replace(
+        '#include <common>',
+        '#include <common>\nvarying vec2 vPiso;\nuniform vec3 uFondo;\nuniform float uCerca;\nuniform float uLejos;\nuniform float uVer;\n#ifdef VENTANA\nvarying float vLuz;\n#endif',
+      )
+      // las luces de las torres (y las de relleno) son para adentro del estadio: el barrio no recibe
+      // sombras, así que sin esto lo alumbrarían a través de las tribunas, en manchones con la forma del cono
+      .replace('#include <lights_fragment_begin>', SIN_TORRES)
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        #ifdef VENTANA
+          totalEmissiveRadiance *= vLuz;
+        #endif`,
+      )
       .replace(
         '#include <opaque_fragment>',
         `#include <opaque_fragment>
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, uFondo, smoothstep(uCerca, uLejos, length(vPiso)));`,
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, uFondo, smoothstep(uCerca, uLejos, length(vPiso)));
+        #ifndef CAE
+          gl_FragColor.rgb = mix(uFondo, gl_FragColor.rgb, uVer);
+        #endif`,
       );
   };
   return m;
@@ -111,6 +177,7 @@ function material(opciones, fundido) {
 function casas(edificios, fundido) {
   const pos = [];
   const col = [];
+  const cae = [];
   const c = new THREE.Color();
   const pared = new THREE.Color(PARED);
   const techo = new THREE.Color(TECHO);
@@ -138,6 +205,11 @@ function casas(edificios, fundido) {
     const h = e[0] / 10;
     let p = [];
     for (let j = 1; j < e.length; j += 2) p.push(new THREE.Vector2(e[j] / 10, e[j + 1] / 10));
+    const antes = pos.length;
+    const listo = () => {
+      const d = retraso(p.reduce((a, q) => a + q.x, 0) / p.length, p.reduce((a, q) => a + q.y, 0) / p.length, i);
+      for (let v = antes; v < pos.length; v += 3) cae.push(d);
+    };
     // en el sentido de las agujas del reloj (mirado desde arriba, x a la derecha y z hacia abajo),
     // así las paredes miran para afuera
     if (!THREE.ShapeUtils.isClockWise(p)) p = p.reverse();
@@ -164,7 +236,7 @@ function casas(edificios, fundido) {
         for (const v of [p[x], p[z], p[y]]) pos.push(v.x, h, v.y);
         tinta(3, k);
       }
-      return;
+      return listo();
     }
 
     // tejas: el rectángulo con alero, la cumbrera a lo largo y, a cuatro aguas, los faldones de las puntas
@@ -202,21 +274,30 @@ function casas(edificios, fundido) {
       c.copy(pared);
       tinta(6, k);
     }
+    listo();
   });
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('aCae', new THREE.Float32BufferAttribute(cae, 1));
   g.computeVertexNormals();
-  return new THREE.Mesh(g, material({ vertexColors: true }, fundido));
+  return new THREE.Mesh(g, material({ vertexColors: true }, fundido, true));
 }
 
 /**
- * Las ventanas prendidas, para la noche: rectangulitos sobre las paredes, uno de cada tres o cuatro
- * prendido, en cada piso. De día no se ven (ver noche.js).
+ * Las ventanas: rectangulitos de vidrio sobre las paredes, uno de cada tres o cuatro lugares, en cada
+ * piso. Se ven siempre; de noche, además, se prenden (ver noche.js).
  */
-const VENTANA = { ancho: 1.5, alto: 1.3, cada: 3.4, piso: 3.1, prendidas: 0.32 };
+const VENTANA = { ancho: 1.5, alto: 1.3, cada: 3.4, piso: 3.1, prendidas: 0.32, vidrio: '#aab5c0' };
+/**
+ * Al anochecer cada casa prende sus luces cuando le toca, y al amanecer las apaga (ver noche.js, que
+ * mueve `prendidas` de 0 a 1): las de cerca del estadio primero, pero cada una a su tiempo.
+ */
+const prende = (x, z, i) => 0.02 + 0.55 * azar(i, 11) + 0.4 * THREE.MathUtils.clamp((Math.hypot(x, z) - 110) / 300, 0, 1);
 function ventanas(edificios, fundido) {
   const pos = [];
+  const cae = [];
+  const cuando = [];
   const { ancho, alto, cada, piso, prendidas } = VENTANA;
   edificios.forEach((e, i) => {
     const h = e[0] / 10;
@@ -224,6 +305,7 @@ function ventanas(edificios, fundido) {
     for (let j = 1; j < e.length; j += 2) p.push([e[j] / 10, e[j + 1] / 10]);
     const cx = p.reduce((a, q) => a + q[0], 0) / p.length;
     const cz = p.reduce((a, q) => a + q[1], 0) / p.length;
+    const antes = pos.length;
     for (let j = 0; j < p.length; j++) {
       const [ax, az] = p[j];
       const [bx, bz] = p[(j + 1) % p.length];
@@ -250,12 +332,19 @@ function ventanas(edificios, fundido) {
         }
       }
     }
+    const d = retraso(cx, cz, i); // con su casa
+    const c = prende(cx, cz, i);
+    for (let v = antes; v < pos.length; v += 3) {
+      cae.push(d);
+      cuando.push(c);
+    }
   });
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('aCae', new THREE.Float32BufferAttribute(cae, 1));
+  g.setAttribute('aPrende', new THREE.Float32BufferAttribute(cuando, 1));
   g.computeVertexNormals();
-  const m = new THREE.Mesh(g, material({ color: '#000000', emissive: '#ffd58c', emissiveIntensity: 0, side: THREE.DoubleSide }, fundido));
-  m.visible = false;
+  const m = new THREE.Mesh(g, material({ color: VENTANA.vidrio, emissive: '#ffd58c', emissiveIntensity: 0, side: THREE.DoubleSide }, fundido, true, true));
   return m;
 }
 
@@ -293,11 +382,14 @@ function calles(lista, fundido) {
 function arboles(lista, fundido) {
   const n = lista.length / 3;
   const copa = new THREE.IcosahedronGeometry(1, 0);
-  const m = new THREE.InstancedMesh(copa, material({ flatShading: true }, fundido), n);
+  const m = new THREE.InstancedMesh(copa, material({ flatShading: true }, fundido, true), n);
   const o = new THREE.Object3D();
   const c = new THREE.Color();
+  const cae = new Float32Array(n);
+  copa.setAttribute('aCae', new THREE.InstancedBufferAttribute(cae, 1));
   for (let i = 0; i < n; i++) {
     const r = lista[i * 3 + 2] / 10;
+    cae[i] = retraso(lista[i * 3] / 10, lista[i * 3 + 1] / 10, i + 50000) + 0.15; // después que las casas
     o.position.set(lista[i * 3] / 10, r * 0.85 + 1.3, lista[i * 3 + 1] / 10);
     o.rotation.set(0, azar(i, 3) * Math.PI, 0);
     o.scale.set(r, r * 0.85, r);
@@ -310,10 +402,366 @@ function arboles(lista, fundido) {
 }
 
 /**
- * Carga el barrio y lo agrega a la escena. Devuelve el grupo, el color en el que se funde (`fundido`,
- * que la noche oscurece) y las ventanas prendidas, que solo se ven de noche.
+ * El alumbrado público: un farol en cada esquina y a lo largo de cada cuadra (uno cada `cuadra`
+ * metros, más o menos), con la luz anaranjada de las lámparas de sodio de Asunción: de noche, desde
+ * arriba, las calles se leen como líneas naranjas entre las casas oscuras. No son luces de
+ * verdad (serían cientos): cada uno es un poste con su lámpara, un brillo y una mancha de luz en el
+ * piso. Los `cerca` del estadio sí traen una luz de verdad (ver noche.js), que alumbra la fachada.
+ * Se prenden al anochecer, cada uno a su tiempo, con `fundido.faroles` (de 0 a 1).
  */
-export async function crearBarrio(scene) {
+export const FAROL = {
+  color: '#ff9c40',
+  alto: 7, // m: la lámpara
+  brazo: 1.6, // m: cuánto sale hacia la calle
+  cuadra: 38, // m: en una cuadra de 100 m van dos, además de los de las esquinas
+  minimo: 14, // m: dos faroles nunca más cerca que esto
+  lejos: 470, // m: más lejos ya no se ven
+  mancha: 15, // m: hasta dónde llega la luz en el piso (fuerte abajo de la lámpara, y se va apagando)
+  largo: 1.15, // y estirada a lo largo de la calle, como alumbran los faroles de brazo
+  ancho: 0.85, // y menos de vereda a vereda
+  luz: 1.5, // cuánto alumbra: se multiplica por el color de lo que toca
+  brillo: 1.1, // m: el radio del brillo alrededor de la lámpara
+  fuerzaBrillo: 0.5, // y cuánto suma: apenas, que la lámpara se vea prendida sin ser una bola de luz
+  cerca: 10, // cuántos, los más cercanos al estadio, traen una luz de verdad
+};
+
+/**
+ * La luz de los faroles no se suma encima de todo (se vería como bolas de luz): se dibuja, vista
+ * desde arriba, en un mapa (`mapa`), y cada material del barrio (y la base del estadio) la lee según
+ * dónde está y la multiplica por su color, como una luz de verdad: la calle gris se pone naranja, el
+ * papel blanco más todavía, las paredes que dan a la calle también y los techos altos casi nada.
+ */
+const MAPA = { lado: FAROL.lejos + 40, res: 1024 };
+/** La luz blanca que sale por las entradas del estadio, en el piso de adelante (m). */
+const BOCA = { color: '#f2f5ff', fuerza: 0.85, fondo: 6, costado: 1.8, cae: 1.0 };
+const LUZ_FAROL_VERT_DEF = `
+  varying vec3 vMundoF;
+  varying vec3 vNormalF;`;
+const LUZ_FAROL_VERT = `
+  vec4 mundoF = vec4(transformed, 1.0);
+  vec3 nF = objectNormal;
+  #ifdef USE_INSTANCING
+    mundoF = instanceMatrix * mundoF;
+    nF = mat3(instanceMatrix) * nF;
+  #endif
+  mundoF = modelMatrix * mundoF;
+  vMundoF = mundoF.xyz;
+  vNormalF = normalize(mat3(modelMatrix) * nF);`;
+const LUZ_FAROL_FRAG_DEF = `
+  uniform sampler2D uMapaFarol;
+  uniform float uLuzFarol;
+  varying vec3 vMundoF;
+  varying vec3 vNormalF;`;
+const LUZ_FAROL_FRAG = `
+  {
+    // las paredes la toman un poco más afuera, del lado de la calle
+    vec3 nF = normalize(vNormalF);
+    vec2 xz = vMundoF.xz + nF.xz * 2.5;
+    vec3 luzF = texture2D(uMapaFarol, vec2(xz.x + ${MAPA.lado.toFixed(1)}, ${MAPA.lado.toFixed(1)} - xz.y) / ${(2 * MAPA.lado).toFixed(1)}).rgb;
+    float kF = nF.y < -0.2 ? 0.0 : mix(0.7, 1.0, max(nF.y, 0.0)); // lo que mira para abajo, nada
+    kF *= 1.0 - smoothstep(6.0, 11.0, vMundoF.y - (${Y_SUELO.toFixed(2)})); // y más arriba de la lámpara, casi nada
+    reflectedLight.directDiffuse += diffuseColor.rgb * luzF * kF * uLuzFarol;
+  }`;
+
+/** Le pone a un material Lambert la luz de los faroles (ver MAPA). */
+function conFaroles(sh, fundido) {
+  sh.uniforms.uMapaFarol = fundido.mapaFarol;
+  sh.uniforms.uLuzFarol = { value: FAROL.luz };
+  sh.vertexShader = sh.vertexShader
+    .replace('#include <common>', `#include <common>${LUZ_FAROL_VERT_DEF}`)
+    .replace('#include <project_vertex>', `#include <project_vertex>${LUZ_FAROL_VERT}`);
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', `#include <common>${LUZ_FAROL_FRAG_DEF}`)
+    .replace('#include <aomap_fragment>', `${LUZ_FAROL_FRAG}\n#include <aomap_fragment>`);
+}
+
+/** Para los materiales de afuera del barrio que también reciben la luz de los faroles (la base). */
+function alumbrar(m, fundido) {
+  const antes = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    antes?.call(m, sh, r);
+    conFaroles(sh, fundido);
+  };
+  m.customProgramCacheKey = () => 'con-faroles';
+  m.needsUpdate = true;
+}
+
+const FAROL_VERT = `
+  attribute float aPrende;
+  attribute float aCae;
+  uniform float uFaroles;
+  uniform float uReloj;
+  uniform float uCerca;
+  uniform float uLejos;
+  uniform float uTam;
+  varying vec2 vUv;
+  varying float vLuz;
+  #ifdef BASE
+    uniform float uAlto;
+    varying vec2 vMundo;
+  #endif
+  void main() {
+    vUv = uv;
+    vec4 c = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+    vLuz = step(aPrende, uFaroles) * step(aCae + ${CAIDA.dura.toFixed(3)}, uReloj) * (1.0 - smoothstep(uCerca, uLejos, length(c.xz)));
+    #ifdef CARTEL
+      // de frente a la cámara, siempre
+      vec4 v = viewMatrix * c;
+      v.xy += position.xy * uTam;
+      gl_Position = projectionMatrix * v;
+    #else
+      vec4 w = modelMatrix * instanceMatrix * vec4(position * uTam, 1.0);
+      #ifdef BASE
+        // la misma mancha, apoyada arriba de la base del estadio
+        w.y = uAlto;
+        vMundo = w.xz;
+      #endif
+      gl_Position = projectionMatrix * viewMatrix * w;
+    #endif
+  }`;
+const FAROL_FRAG = `
+  uniform vec3 uColor;
+  uniform float uFuerza;
+  uniform float uTam;
+  varying vec2 vUv;
+  varying float vLuz;
+  #ifdef BASE
+    uniform vec2 uEsq[4];
+    uniform float uGiro;
+    uniform float uRadio;
+    varying vec2 vMundo;
+  #endif
+  void main() {
+    #ifdef BASE
+      // solo adentro del contorno de la base: el cuadrilátero, agrandado uRadio con puntas redondas
+      float afuera = -1.0;
+      float cerca = 1e9;
+      for (int i = 0; i < 4; i++) {
+        vec2 a = uEsq[i];
+        vec2 e = uEsq[(i + 1) % 4] - a;
+        vec2 n = normalize(vec2(e.y, -e.x)) * uGiro;
+        afuera = max(afuera, dot(vMundo - a, n));
+        float t = clamp(dot(vMundo - a, e) / dot(e, e), 0.0, 1.0);
+        cerca = min(cerca, length(vMundo - a - e * t));
+      }
+      if (afuera > 0.0 && cerca > uRadio) discard;
+    #endif
+    float d = length(vUv * 2.0 - 1.0);
+    #if defined( MAPA ) && defined( BOCA )
+      // sale de la puerta (u = 0) y se abre sobre la vereda
+      float a = pow(max(1.0 - length(vec2(vUv.x, vUv.y * 2.0 - 1.0)), 0.0), 1.7);
+      gl_FragColor = vec4(uColor * a * uFuerza * vLuz, 1.0);
+    #elif defined( MAPA )
+      // como una lámpara a FAROL.alto metros: fuerte abajo, y se apaga de a poco con la distancia
+      float h = ${FAROL.alto.toFixed(1)};
+      float m = d * uTam;
+      float a = pow(h * h / (h * h + m * m), 2.0) * (1.0 - smoothstep(0.6, 1.0, d));
+      gl_FragColor = vec4(uColor * a * uFuerza * vLuz, 1.0);
+    #else
+      float a = pow(max(1.0 - d, 0.0), 2.2);
+      gl_FragColor = vec4(uColor, a * uFuerza * vLuz);
+    #endif
+  }`;
+
+function faroles(lista, fundido, renderer, entradas) {
+  const calles = lista.map((cl) => {
+    const p = [];
+    for (let j = 1; j + 1 < cl.length; j += 2) p.push([cl[j] / 10, cl[j + 1] / 10]);
+    return { w: cl[0] / 2, p };
+  });
+  // las esquinas: donde se juntan tres tramos o más
+  const clave = (q) => `${q[0]},${q[1]}`;
+  const grado = new Map();
+  for (const { p } of calles) {
+    for (let j = 0; j + 1 < p.length; j++) for (const q of [p[j], p[j + 1]]) grado.set(clave(q), (grado.get(clave(q)) || 0) + 1);
+  }
+  const esquina = (q) => grado.get(clave(q)) >= 3;
+  const lamparas = []; // [x, z, hacia dónde mira el brazo]
+  // el giro (en y) que deja el brazo, que sale hacia +x, apuntando hacia (dx, dz)
+  const hacia = (dx, dz) => Math.atan2(-dz, dx);
+  const poner = (x, z, ang) => {
+    if (Math.hypot(x, z) > FAROL.lejos) return;
+    for (const [a, b] of lamparas) if ((a - x) ** 2 + (b - z) ** 2 < FAROL.minimo ** 2) return;
+    lamparas.push([x, z, ang]);
+  };
+  for (const { w, p } of calles) {
+    const lado = w + 0.9; // en la vereda
+    // en cada esquina, en la ochava
+    p.forEach((q, j) => {
+      if (!esquina(q)) return;
+      const r = p[j + 1] ?? p[j - 1];
+      const l = Math.hypot(r[0] - q[0], r[1] - q[1]) || 1;
+      const ux = (r[0] - q[0]) / l;
+      const uz = (r[1] - q[1]) / l;
+      poner(q[0] + (ux - uz) * lado, q[1] + (uz + ux) * lado, hacia(uz - ux, -(uz + ux)));
+    });
+    // y a lo largo de cada cuadra, de esquina a esquina, del lado derecho
+    let tramo = [p[0]];
+    for (let j = 1; j < p.length; j++) {
+      tramo.push(p[j]);
+      if (!esquina(p[j]) && j < p.length - 1) continue;
+      const largos = tramo.slice(1).map((q, k) => Math.hypot(q[0] - tramo[k][0], q[1] - tramo[k][1]));
+      const L = largos.reduce((a, b) => a + b, 0);
+      const n = Math.round(L / FAROL.cuadra);
+      for (let k = 1; k <= n; k++) {
+        let m = (L * k) / (n + 1);
+        let i = 0;
+        while (i < largos.length - 1 && m > largos[i]) m -= largos[i++];
+        const [ax, az] = tramo[i];
+        const [bx, bz] = tramo[i + 1];
+        const ux = (bx - ax) / (largos[i] || 1);
+        const uz = (bz - az) / (largos[i] || 1);
+        poner(ax + ux * m - uz * lado, az + uz * m + ux * lado, hacia(uz, -ux));
+      }
+      tramo = [p[j]];
+    }
+  }
+
+  const n = lamparas.length;
+  const cae = new Float32Array(n);
+  const prende = new Float32Array(n);
+  const o = new THREE.Object3D();
+  // el poste con su brazo, mirando hacia +x; la lámpara, en la punta del brazo
+  const poste = mergeGeometries([
+    new THREE.CylinderGeometry(0.07, 0.1, FAROL.alto + 0.3, 6).translate(0, (FAROL.alto + 0.3) / 2, 0),
+    new THREE.BoxGeometry(FAROL.brazo, 0.07, 0.07).translate(FAROL.brazo / 2, FAROL.alto + 0.2, 0),
+  ]);
+  const lampara = new THREE.BoxGeometry(0.55, 0.14, 0.26).translate(FAROL.brazo - 0.1, FAROL.alto + 0.1, 0);
+  poste.setAttribute('aCae', new THREE.InstancedBufferAttribute(cae, 1));
+  lampara.setAttribute('aCae', new THREE.InstancedBufferAttribute(cae, 1));
+  const postes = new THREE.InstancedMesh(poste, material({ color: '#8f9299' }, fundido, true), n);
+  const cabezas = new THREE.InstancedMesh(
+    lampara,
+    material({ color: '#d9d4c6', emissive: FAROL.color, emissiveIntensity: 0 }, fundido, true),
+    n,
+  );
+  // el brillo y la mancha: suman luz, sin tapar nada
+  const uniformes = (tam, fuerza) => ({
+    uColor: { value: new THREE.Color(FAROL.color) },
+    uFuerza: { value: fuerza },
+    uTam: { value: tam },
+    uFaroles: fundido.faroles,
+    uReloj: fundido.reloj,
+    uCerca: fundido.cerca,
+    uLejos: fundido.lejos,
+  });
+  const suma = (tam, fuerza, defines = {}, extra = {}) =>
+    new THREE.ShaderMaterial({
+      uniforms: { ...uniformes(tam, fuerza), ...extra },
+      vertexShader: FAROL_VERT,
+      fragmentShader: FAROL_FRAG,
+      defines,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+  const plano = new THREE.PlaneGeometry(2, 2);
+  plano.setAttribute('aCae', new THREE.InstancedBufferAttribute(cae, 1));
+  plano.setAttribute('aPrende', new THREE.InstancedBufferAttribute(prende, 1));
+  const brillos = new THREE.InstancedMesh(plano, suma(FAROL.brillo, FAROL.fuerzaBrillo, { CARTEL: '' }), n);
+  // la mancha: el mismo plano, acostado, con los mismos datos de cada farol
+  const piso = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+  piso.setAttribute('aCae', plano.getAttribute('aCae'));
+  piso.setAttribute('aPrende', plano.getAttribute('aPrende'));
+  const manchas = new THREE.InstancedMesh(piso, suma(FAROL.mancha, 1, { MAPA: '' }), n);
+  brillos.renderOrder = 8;
+  manchas.material.blending = THREE.CustomBlending; // suma la luz de cada farol, sin más
+  manchas.material.blendSrc = manchas.material.blendDst = THREE.OneFactor;
+
+  const cerca = [];
+  lamparas.forEach(([x, z, ang], i) => {
+    cae[i] = retraso(x, z, i + 90000) + 0.1;
+    // primero las de cerca del estadio, cada una a su tiempo
+    prende[i] = 0.02 + 0.6 * azar(i, 21) + 0.35 * THREE.MathUtils.clamp((Math.hypot(x, z) - 110) / 300, 0, 1);
+    o.position.set(x, Y_SUELO, z);
+    o.rotation.set(0, ang, 0);
+    o.updateMatrix();
+    postes.setMatrixAt(i, o.matrix);
+    cabezas.setMatrixAt(i, o.matrix);
+    // la lámpara, en la punta del brazo
+    const lx = x + Math.cos(ang) * (FAROL.brazo - 0.1);
+    const lz = z - Math.sin(ang) * (FAROL.brazo - 0.1);
+    o.position.set(lx, Y_SUELO + FAROL.alto - 0.1, lz);
+    o.rotation.set(0, 0, 0);
+    o.updateMatrix();
+    brillos.setMatrixAt(i, o.matrix);
+    o.position.set(lx, Y_CALLE + 0.04, lz);
+    o.rotation.set(0, ang, 0);
+    o.scale.set(FAROL.ancho, 1, FAROL.largo);
+    o.updateMatrix();
+    o.scale.set(1, 1, 1);
+    manchas.setMatrixAt(i, o.matrix);
+    cerca.push({ i, d: Math.hypot(x, z), punto: new THREE.Vector3(lx, Y_SUELO + FAROL.alto - 0.4, lz), prende: prende[i] });
+  });
+  for (const m of [postes, cabezas, brillos, manchas]) m.computeBoundingSphere();
+  brillos.frustumCulled = manchas.frustumCulled = false; // se agrandan en el shader
+  const grupo = new THREE.Group();
+  grupo.add(postes, cabezas, brillos);
+  // las manchas no van en la escena: se dibujan desde arriba en el mapa de la luz
+  const escena = new THREE.Scene();
+  escena.add(manchas);
+  if (entradas?.lista.length) escena.add(bocas(entradas, suma));
+  const L = MAPA.lado;
+  const camara = new THREE.OrthographicCamera(-L, L, L, -L, 1, 60);
+  camara.position.set(0, 30, 0);
+  camara.rotation.set(-Math.PI / 2, 0, 0); // x a la derecha, -z para arriba
+  camara.updateMatrixWorld();
+  const mapa = fundido.mapaFarol.value.renderTarget;
+  const fondo = new THREE.Color();
+  let antes = '';
+  /** Vuelve a dibujar el mapa si algo cambió: cuántos faroles hay prendidos, o la caída. */
+  const pintar = () => {
+    const clave = `${fundido.faroles.value}|${fundido.reloj.value}|${entradas?.luz.value}`;
+    if (clave === antes) return false;
+    antes = clave;
+    const rt = renderer.getRenderTarget();
+    renderer.getClearColor(fondo);
+    const alfa = renderer.getClearAlpha();
+    renderer.setRenderTarget(mapa);
+    renderer.setClearColor(0x000000, 0);
+    renderer.clear();
+    renderer.render(escena, camara);
+    renderer.setRenderTarget(rt);
+    renderer.setClearColor(fondo, alfa);
+    return false;
+  };
+  cerca.sort((a, b) => a.d - b.d);
+  return { grupo, cabezas: cabezas.material, luces: [brillos], pintar, cerca: cerca.slice(0, FAROL.cerca) };
+}
+
+/** La luz de las entradas del estadio en el piso: una mancha blanca delante de cada una. */
+function bocas(entradas, suma) {
+  const { lista } = entradas;
+  const k = lista.length;
+  const g = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2).translate(1, 0, 0); // de la puerta para afuera
+  // ya en su lugar cuando bajan las tribunas; y se prenden todas con `entradas.luz`
+  g.setAttribute('aCae', new THREE.InstancedBufferAttribute(new Float32Array(k).fill(BOCA.cae), 1));
+  g.setAttribute('aPrende', new THREE.InstancedBufferAttribute(new Float32Array(k).fill(-1), 1));
+  const mat = suma(1, 1, { MAPA: '', BOCA: '' });
+  mat.uniforms.uColor.value.set(BOCA.color).multiplyScalar(BOCA.fuerza);
+  mat.uniforms.uFuerza = entradas.luz;
+  mat.blending = THREE.CustomBlending;
+  mat.blendSrc = mat.blendDst = THREE.OneFactor;
+  const m = new THREE.InstancedMesh(g, mat, k);
+  const o = new THREE.Object3D();
+  lista.forEach(({ x, z, nx, nz, ancho }, i) => {
+    o.position.set(x - nx * 0.5, Y_CALLE + 0.04, z - nz * 0.5);
+    o.rotation.set(0, Math.atan2(-nz, nx), 0);
+    o.scale.set(BOCA.fondo / 2, 1, ancho / 2 + BOCA.costado);
+    o.updateMatrix();
+    m.setMatrixAt(i, o.matrix);
+  });
+  m.frustumCulled = false;
+  return m;
+}
+
+/**
+ * Carga el barrio y lo agrega a la escena. Devuelve el grupo, el color en el que se funde (`fundido`,
+ * que la noche oscurece), las ventanas, el alumbrado público (`faroles`) y `caida`: el reloj de la
+ * caída de las casas y cuánto se ve el piso, para el armado.
+ */
+export async function crearBarrio(stage, { base, entradas } = {}) {
+  const { scene, renderer } = stage;
   const res = await fetch('./data/barrio.json');
   if (!res.ok) throw new Error(`barrio: ${res.status}`);
   const datos = await res.json();
@@ -321,14 +769,34 @@ export async function crearBarrio(scene) {
     color: { value: new THREE.Color(FONDO) },
     cerca: { value: CERCA },
     lejos: { value: LEJOS },
+    // armado.js los mueve al cargar; así, sin armado, está todo en su lugar
+    reloj: { value: 1e6 },
+    ver: { value: 1 },
+    prendidas: { value: 1 }, // de las ventanas, ver noche.js
+    faroles: { value: 1 }, // del alumbrado público, ídem
+    mapaFarol: { value: null }, // la luz de los faroles, vista desde arriba (ver MAPA)
   };
+  const mapa = new THREE.WebGLRenderTarget(MAPA.res, MAPA.res, { type: THREE.HalfFloatType, depthBuffer: false });
+  mapa.texture.renderTarget = mapa;
+  fundido.mapaFarol.value = mapa.texture;
+  if (base) for (const m of [].concat(base.malla.material)) alumbrar(m, fundido);
   const suelo = new THREE.Mesh(new THREE.CircleGeometry(LEJOS + 50, 72), material({ color: SUELO }, fundido));
   suelo.rotation.x = -Math.PI / 2;
   suelo.position.y = Y_SUELO;
   suelo.receiveShadow = true;
   const grupo = new THREE.Group();
   const luces = ventanas(datos.edificios, fundido);
-  grupo.add(suelo, calles(datos.calles, fundido), casas(datos.edificios, fundido), arboles(datos.arboles, fundido), luces);
+  const alumbrado = faroles(datos.calles, fundido, renderer, entradas);
+  stage.alTick(alumbrado.pintar);
+  grupo.add(suelo, calles(datos.calles, fundido), casas(datos.edificios, fundido), arboles(datos.arboles, fundido), luces, alumbrado.grupo);
   scene.add(grupo);
-  return { grupo, fundido: fundido.color, ventanas: luces };
+  const fin = ultima + CAIDA.dura + 0.2;
+  return {
+    grupo,
+    fundido: fundido.color,
+    ventanas: luces,
+    prendidas: fundido.prendidas,
+    faroles: { ...alumbrado, prendidos: fundido.faroles },
+    caida: { reloj: fundido.reloj, ver: fundido.ver, fin },
+  };
 }

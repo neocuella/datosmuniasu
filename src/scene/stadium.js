@@ -219,6 +219,30 @@ function texturaCelda(w, h, aniso, fondo = '#ffffff', linea = GRILLA, grosor = 2
 }
 
 /** Canto de una resma: hojas apiladas. */
+/**
+ * Lo que se ve por una entrada abierta de noche: luz blanca de adentro, más fuerte abajo y en el
+ * medio, y más oscura arriba, debajo del dintel.
+ */
+function texturaBoca() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const r = g.createRadialGradient(32, 70, 4, 32, 70, 72);
+  r.addColorStop(0, '#ffffff');
+  r.addColorStop(0.55, '#e9edf5');
+  r.addColorStop(1, '#7d828d');
+  g.fillStyle = r;
+  g.fillRect(0, 0, 64, 64);
+  const d = g.createLinearGradient(0, 0, 0, 14);
+  d.addColorStop(0, 'rgba(40,42,48,0.85)');
+  d.addColorStop(1, 'rgba(40,42,48,0)');
+  g.fillStyle = d;
+  g.fillRect(0, 0, 64, 14);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
 function texturaResma() {
   const c = document.createElement('canvas');
   c.width = 8;
@@ -617,6 +641,21 @@ function mallaTazon(tz, aniso) {
     tinta(colM, hex, k);
   };
   let nLocal = 0;
+  // las entradas de abajo: de día, la persiana; de noche, abiertas y con luz de adentro (ver noche.js)
+  const posE = [];
+  const uvE = [];
+  const entradas = [];
+  const boca = (u0, u1, o, y0, y1) => {
+    const us = c.muestras(u0, u1);
+    for (let j = 0; j < us.length - 1; j++) {
+      const [x0, z0] = pt(us[j], o);
+      const [x1, z1] = pt(us[j + 1], o);
+      quad(posE, [x0, y0, z0], [x1, y0, z1], [x0, y1, z0], [x1, y1, z1]);
+      const f0 = (us[j] - u0) / (u1 - u0);
+      const f1 = (us[j + 1] - u0) / (u1 - u0);
+      uvE.push(f0, 0, f1, 0, f0, 1, f1, 0, f1, 1, f0, 1);
+    }
+  };
   const costillas = [];
   const perfiles = new Map();
   /** El perfil de una costilla de `alto` metros: recta contra la pared y, arriba, abierta hacia afuera. */
@@ -739,7 +778,9 @@ function mallaTazon(tz, aniso) {
       const z = r[b + 1] - FACHADA.ancho / 2 - 0.4;
       nLocal++;
       if (tomadas.some(([t0, t1]) => a < t1 && z > t0) || azar(nLocal, 1) > 0.7) continue;
-      faja(U(a), U(z), o + 0.03, 0, 2.6, COLOR.persiana);
+      boca(U(a), U(z), o + 0.03, 0, 2.6);
+      const q = c.at(U((a + z) / 2), o);
+      entradas.push({ x: q.x, z: q.z, nx: q.nx, nz: q.nz, ancho: z - a });
       faja(U(a), U(z), o + 0.04, 2.6, 3.4, CARTELES[Math.floor(azar(nLocal, 2) * CARTELES.length)]);
     }
   }
@@ -860,10 +901,7 @@ function mallaTazon(tz, aniso) {
     gT,
     new THREE.MeshLambertMaterial({ map: texturaCelda(32, 64, aniso, '#ffffff', '#c9ced4', 2), vertexColors: true }),
   );
-  gradas.receiveShadow = true;
-  // de noche hace sombra (ver noche.js), y de las dos caras: es una superficie sin espesor y las torres
-  // la ven desde arriba; si no, la luz pasa por debajo de las tribunas y sale al pie de las paredes
-  gradas.material.shadowSide = THREE.DoubleSide;
+  gradas.receiveShadow = true; // no hace sombra: de noche la hace una copia, solo para las torres (ver buildStadium)
 
   const gM = new THREE.BufferGeometry();
   gM.setAttribute('position', new THREE.Float32BufferAttribute(posM, 3));
@@ -875,16 +913,103 @@ function mallaTazon(tz, aniso) {
 
   const grupo = new THREE.Group();
   grupo.add(gradas, muros, ...extras);
-  grupo.userData.gradas = gradas; // la noche le prende la sombra
+  grupo.userData.gradas = gradas;
+  const mallas = [gradas, muros];
   if (costillas.length) {
     const malla = new THREE.Mesh(mergeGeometries(costillas), new THREE.MeshLambertMaterial({ color: COLOR.costilla }));
     malla.castShadow = true;
     malla.receiveShadow = true;
     grupo.add(malla);
+    mallas.push(malla);
     costillas.forEach((g) => g.dispose());
     perfiles.forEach((g) => g.dispose());
   }
+  const gE = new THREE.BufferGeometry();
+  gE.setAttribute('position', new THREE.Float32BufferAttribute(posE, 3));
+  gE.setAttribute('uv', new THREE.Float32BufferAttribute(uvE, 2));
+  gE.computeVertexNormals();
+  const bocas = new THREE.Mesh(
+    gE,
+    new THREE.MeshLambertMaterial({
+      color: COLOR.persiana,
+      emissive: '#ffffff',
+      emissiveMap: texturaBoca(),
+      emissiveIntensity: 0,
+      side: THREE.DoubleSide,
+    }),
+  );
+  bocas.receiveShadow = true;
+  grupo.add(bocas);
+  mallas.push(bocas);
+  grupo.userData.entradas = { material: bocas.material, lista: entradas, luz: { value: 0 } };
+  grupo.userData.gajos = gajos(mallas, extras, GAJOS);
   return grupo;
+}
+
+/**
+ * Para armar el estadio al cargar (ver armado.js): las tribunas partidas en `n` gajos, como porciones
+ * de torta alrededor del medio de la cancha. Cada gajo es un grupo parado en el piso, en el medio de
+ * lo suyo, con sus pedazos de gradas, paredes y costillas (y los carteles y cabinas que le tocan), con
+ * los mismos materiales. No van a la escena: el armado los muestra mientras caen y después vuelve a
+ * las mallas enteras, que se dibujan con menos llamadas.
+ */
+const GAJOS = 36;
+function gajos(mallas, extras, n) {
+  const cual = (x, z) => Math.min(n - 1, Math.floor((Math.atan2(z, x) / (2 * Math.PI) + 1) % 1 * n));
+  const suma = Array.from({ length: n }, () => [0, 0, 0]);
+  const partes = mallas.map((m) => {
+    const geo = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry;
+    const pos = geo.getAttribute('position');
+    const nombres = Object.keys(geo.attributes);
+    const listas = Array.from({ length: n }, () => Object.fromEntries(nombres.map((k) => [k, []])));
+    for (let v = 0; v < pos.count; v += 3) {
+      const x = (pos.getX(v) + pos.getX(v + 1) + pos.getX(v + 2)) / 3;
+      const z = (pos.getZ(v) + pos.getZ(v + 1) + pos.getZ(v + 2)) / 3;
+      const i = cual(x, z);
+      suma[i][0] += x;
+      suma[i][1] += z;
+      suma[i][2]++;
+      for (const k of nombres) {
+        const a = geo.getAttribute(k);
+        const t = a.itemSize;
+        for (let j = v * t; j < (v + 3) * t; j++) listas[i][k].push(a.array[j]);
+      }
+    }
+    if (geo !== m.geometry) geo.dispose();
+    return listas.map((l) => {
+      if (!l.position.length) return null;
+      const g = new THREE.BufferGeometry();
+      for (const k of nombres) g.setAttribute(k, new THREE.Float32BufferAttribute(l[k], m.geometry.getAttribute(k).itemSize));
+      return g;
+    });
+  });
+  const lista = [];
+  for (let i = 0; i < n; i++) {
+    if (!suma[i][2]) continue;
+    const p = new THREE.Group();
+    p.position.set(suma[i][0] / suma[i][2], 0, suma[i][1] / suma[i][2]);
+    mallas.forEach((m, j) => {
+      const g = partes[j][i];
+      if (!g) return;
+      g.translate(-p.position.x, 0, -p.position.z);
+      const pedazo = new THREE.Mesh(g, m.material);
+      pedazo.castShadow = j > 0; // las gradas solo hacen sombra de noche, y mientras se arma no hay luces
+      pedazo.receiveShadow = true;
+      p.add(pedazo);
+    });
+    for (const e of extras) {
+      if (cual(e.position.x, e.position.z) !== i) continue;
+      const copia = new THREE.Mesh(e.geometry, e.material);
+      copia.position.copy(e.position).sub(p.position);
+      copia.quaternion.copy(e.quaternion);
+      copia.castShadow = e.castShadow;
+      copia.receiveShadow = e.receiveShadow;
+      p.add(copia);
+    }
+    p.userData.angulo = Math.atan2(p.position.z, p.position.x);
+    lista.push(p);
+  }
+  return lista;
 }
 
 /** La red: una grilla blanca sobre fondo transparente, de 20 cm. */
@@ -931,10 +1056,13 @@ function arcos(L, mat, aniso) {
     tubo.position.addVectors(a, b).multiplyScalar(0.5);
     tubo.quaternion.setFromUnitVectors(arriba, v.normalize());
     tubo.castShadow = true;
-    g.add(tubo);
+    arco.add(tubo);
   };
 
+  let arco = g;
   for (const s of [-1, 1]) {
+    arco = new THREE.Group(); // uno por lado, para que el armado los baje de a uno
+    g.add(arco);
     // d: metros detrás de la línea de gol
     const P = (d, y, z) => new THREE.Vector3((s * L) / 2 + s * d, y, z);
     // palos y travesaño, blancos
@@ -973,7 +1101,7 @@ function arcos(L, mat, aniso) {
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     geo.computeVertexNormals();
-    g.add(new THREE.Mesh(geo, red));
+    arco.add(new THREE.Mesh(geo, red));
   }
   return g;
 }
@@ -991,7 +1119,9 @@ function banderines(L, W, mat) {
       const bandera = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.45, 0.04), tela);
       bandera.position.set((sx * L) / 2 + 0.35, 1.975, (sz * W) / 2);
       bandera.castShadow = true;
-      g.add(palo, bandera);
+      const b = new THREE.Group();
+      b.add(palo, bandera);
+      g.add(b);
     }
   }
   return g;
@@ -1014,7 +1144,8 @@ function cano3(a, b, grosor) {
 
 function torres(tz, mat) {
   const g = new THREE.Group();
-  const focos = new THREE.MeshLambertMaterial({ color: '#fffbe6', emissive: '#fff6cf', emissiveIntensity: 0.55 });
+  // uno por torre: de noche se prenden de a una (ver armado.js)
+  const focos = tz.torres.map(() => new THREE.MeshLambertMaterial({ color: '#fffbe6', emissive: '#fff6cf', emissiveIntensity: 0.55 }));
   const carcasa = new THREE.MeshLambertMaterial({ color: '#8d9097' });
 
   // el reticulado: tres patas en triángulo y travesaños cada `nivel` metros
@@ -1076,22 +1207,28 @@ function torres(tz, mat) {
 
   // de noche (ver noche.js): desde dónde alumbra cada torre, el medio de su fila de reflectores
   const puntos = [];
-  for (const [x, z] of tz.torres) {
+  const lista = [];
+  tz.torres.forEach(([x, z], i) => {
+    // cada torre, un grupo parado en el pie del mástil
+    const torre = new THREE.Group();
+    torre.position.set(x, 0, z);
     const mastil = new THREE.Mesh(reticulado, mat);
-    mastil.position.set(x, 0, z);
     mastil.castShadow = true;
     const arriba = new THREE.Group();
-    arriba.add(new THREE.Mesh(jaula, mat), new THREE.Mesh(reflectores, carcasa), new THREE.Mesh(luces, focos));
+    arriba.add(new THREE.Mesh(jaula, mat), new THREE.Mesh(reflectores, carcasa), new THREE.Mesh(luces, focos[i]));
     arriba.position.set(x, H - alto * 0.6, z);
     arriba.lookAt(0, arriba.position.y, 0);
     arriba.translateZ(-fondo / 2); // la jaula, abrazando la punta del mástil
+    arriba.position.sub(torre.position);
     for (const o of arriba.children) o.castShadow = true;
-    g.add(mastil, arriba);
-    arriba.updateMatrixWorld();
+    torre.add(mastil, arriba);
+    g.add(torre);
+    lista.push(torre);
+    torre.updateMatrixWorld(true);
     // un poco adelante de las caras que alumbran, para que la luz no choque con la propia jaula
     puntos.push(arriba.localToWorld(new THREE.Vector3(0, alto / 2 + 0.5, fondo + 1.2)));
-  }
-  return { grupo: g, focos, puntos };
+  });
+  return { grupo: g, focos, puntos, torres: lista };
 }
 
 /**
@@ -1219,8 +1356,10 @@ function mesa(tz, aniso) {
 /**
  * Para la noche (ver noche.js): un telón alrededor de todo el estadio, por fuera de las tribunas, las
  * cabinas y las torres, de la altura de la tribuna más alta. No se dibuja: solo hace sombra, y solo
- * de noche. Así la luz de las torres no sale a la calle por los huecos entre las tribunas.
+ * para las luces de las torres (está en la capa SOLO_TORRES). Así su luz no sale a la calle por los
+ * huecos entre las tribunas, y el sol no le hace sombra a algo que no se ve.
  */
+export const SOLO_TORRES = 1;
 function telon(tz) {
   const o = Math.max(...tz.sectores.map((s) => s.fondo)) + FACHADA.escalera.desde + FACHADA.escalera.ancho + 2.5;
   const pts = tz.c.muestras(0, tz.c.L0).map((u) => {
@@ -1239,7 +1378,8 @@ function telon(tz) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.computeVertexNormals();
   const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide }));
-  m.castShadow = false; // la noche lo prende
+  m.castShadow = true;
+  m.layers.set(SOLO_TORRES);
   return m;
 }
 
@@ -1262,7 +1402,15 @@ export function buildStadium(scene, datos, { aniso = 4 } = {}) {
   const luz = torres(tazon, blanco);
   const cierre = telon(tazon);
   const tribunas = mallaTazon(tazon, aniso);
-  scene.add(base.malla, cancha, tribunas, arcos(L, blanco, aniso), banderines(L, W, blanco), luz.grupo, cierre);
+  // las gradas son una superficie sin espesor y las torres la ven desde arriba: si no hacen sombra de
+  // las dos caras, la luz pasa por debajo de las tribunas y sale al pie de las paredes. De día, con el
+  // sol, no tienen que hacer sombra: esta copia, que no se dibuja, la hace solo para las torres
+  const sombraGradas = new THREE.Mesh(tribunas.userData.gradas.geometry, cierre.material);
+  sombraGradas.castShadow = true;
+  sombraGradas.layers.set(SOLO_TORRES);
+  const goles = arcos(L, blanco, aniso);
+  const esquinas = banderines(L, W, blanco);
+  scene.add(base.malla, cancha, tribunas, goles, esquinas, luz.grupo, cierre, sombraGradas);
 
   return {
     tazon,
@@ -1274,6 +1422,18 @@ export function buildStadium(scene, datos, { aniso = 4 } = {}) {
     ],
     tinta: TINTA,
     /** Los reflectores de las torres: su material y desde dónde alumbra cada torre (para la noche). */
-    focos: { material: luz.focos, puntos: luz.puntos, telon: cierre, gradas: tribunas.userData.gradas },
+    focos: { materiales: luz.focos, puntos: luz.puntos, entradas: tribunas.userData.entradas },
+    /** Las entradas de abajo de la fachada: dónde están, y cuánta luz sale de cada una (0 a 1). */
+    entradas: tribunas.userData.entradas,
+    /** Las piezas que se caen al cargar (ver armado.js). */
+    piezas: {
+      base: base.malla,
+      cancha,
+      tribunas,
+      gajos: tribunas.userData.gajos,
+      arcos: goles.children,
+      banderines: esquinas.children,
+      torres: luz.torres,
+    },
   };
 }

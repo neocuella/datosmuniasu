@@ -1486,6 +1486,29 @@ button.fila[aria-pressed='true'] {
 #nav-luz[aria-pressed='true'] .sol {
   display: block;
 }
+/* ya apretado: hasta que la maqueta termina de cambiar no se puede volver a apretar; si espera a que
+   llegue la gente, el ícono late */
+#nav-luz[aria-disabled='true'] {
+  cursor: progress;
+}
+#nav-luz[aria-disabled='true']:hover {
+  background: #fff;
+}
+#nav-luz.espera svg {
+  animation: espera-hora 0.9s ease-in-out infinite;
+}
+@keyframes espera-hora {
+  50% {
+    opacity: 0.3;
+    transform: scale(0.82);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #nav-luz.espera svg {
+    animation: none;
+    opacity: 0.45;
+  }
+}
 .nav :focus-visible {
   outline-offset: -5px;
 }
