@@ -241,6 +241,27 @@ button {
   opacity: 0;
   transform: translateY(-12px);
 }
+/* al abrir: el título, la bajada y el botón suben un poco y aparecen, uno detrás del otro */
+.intro-titulo,
+.intro-sub,
+.intro-accion {
+  animation: intro-entra 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.intro-titulo {
+  animation-delay: 0.15s;
+}
+.intro-sub {
+  animation-delay: 0.45s;
+}
+.intro-accion {
+  animation-delay: 0.75s;
+}
+@keyframes intro-entra {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
 .intro-cabeza {
   pointer-events: auto;
   display: flex;
@@ -2016,6 +2037,11 @@ button.fila[aria-pressed='true'] {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .intro-titulo,
+  .intro-sub,
+  .intro-accion {
+    animation: none;
+  }
   .intro .btn-big:disabled::after {
     animation: none;
     display: none;
