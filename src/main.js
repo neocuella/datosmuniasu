@@ -474,6 +474,11 @@ async function main() {
       x = $('panel').getBoundingClientRect().right + 10;
       y = r.top + r.height / 2 - h / 2;
       tip.dataset.lado = 'costado';
+    } else if (el.closest('.dock')) {
+      // los controles están contra el borde de abajo: el cartel va arriba
+      x = r.left + r.width / 2 - w / 2;
+      y = r.top - h - 8;
+      tip.dataset.lado = 'arriba';
     } else if (el.closest('.nav')) {
       // las herramientas están contra el borde derecho: el cartel va a su izquierda
       x = r.left - w - 10;
@@ -682,6 +687,8 @@ async function main() {
     $('hojas').innerHTML = LENSES.map(
       (l) => `<button type="button" class="hoja" role="tab" aria-selected="${l.id === E.lente}" data-l="${l.id}">${l.tab}</button>`,
     ).join('');
+    // con los controles achicados queda esto: la hoja y el mes que se están mirando
+    $('dock-resumen').innerHTML = `<b>${LENSES.find((l) => l.id === E.lente).tab}</b><span><span class="visually-hidden">, </span>${periodoLargo(E.foto)}</span>`;
   }
   $('hojas').addEventListener('click', (e) => {
     const b = e.target.closest('.hoja');
@@ -762,7 +769,7 @@ async function main() {
     });
   }
   const pp = { x: 0, y: 0 };
-  const tarjetas = [$('panel'), $('dock'), $('nav')];
+  const tarjetas = [$('panel'), $('dock'), $('dock-plegar'), $('nav')];
   stage.alRender((camara, ancho, alto) => {
     const puestos = [];
     const tapas = pins.length ? tarjetas.map((el) => el.getBoundingClientRect()).filter((c) => c.width) : [];
@@ -1459,6 +1466,18 @@ ${comp ? `<div class="nota-des"><p class="des-t">Cuánto cambió</p>${comp}</div
     cerrarRes();
     ocultarTip();
     margenes(); // en el teléfono la tarjeta va arriba: la cancha sube al lugar libre
+    stage.pedir();
+  });
+  // los controles de abajo, igual: achicados queda un renglón con la hoja y el mes, y la cancha
+  // baja al lugar que se libera
+  $('dock-plegar').addEventListener('click', () => {
+    const plegado = $('dock').classList.toggle('plegada');
+    const que = plegado ? 'Agrandar los controles' : 'Achicar los controles';
+    $('dock-plegar').setAttribute('aria-expanded', String(!plegado));
+    $('dock-plegar').dataset.tip = que;
+    $('dock-plegar-txt').textContent = plegado ? `${que}: ` : que; // y sigue lo que quedó a la vista
+    ocultarTip();
+    margenes();
     stage.pedir();
   });
   sobre.addEventListener('click', (e) => {

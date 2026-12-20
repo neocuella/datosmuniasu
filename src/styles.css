@@ -1647,6 +1647,72 @@ button.fila[aria-pressed='true'] {
 .dock :focus-visible {
   outline-offset: -5px;
 }
+/* achicar los controles: una solapa arriba, en el medio, pegada al borde. Achicados, queda un solo
+   renglón, del ancho de lo que dice: la hoja (en amarillo, como la elegida) y el mes */
+.dock-plegar {
+  position: absolute;
+  bottom: 100%; /* tapa la línea de arriba de los controles: la solapa sale de ellos */
+  left: 50%;
+  translate: -50% 0;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 24px;
+  padding: 0;
+  border: var(--rejilla-w) solid var(--rejilla);
+  border-bottom: 0;
+  border-radius: 0;
+  background: #fff;
+  color: var(--ink);
+  transition: background 0.12s ease;
+}
+.dock-plegar:hover {
+  background: var(--amarillo-claro);
+}
+.dock-resumen {
+  display: none;
+}
+.dock.plegada {
+  width: max-content;
+}
+.dock.plegada .anios,
+.dock.plegada .meses-fila,
+.dock.plegada .hojas {
+  display: none;
+}
+.dock.plegada .dock-plegar {
+  position: static;
+  translate: none;
+  display: flex;
+  align-items: stretch;
+  width: auto;
+  height: auto;
+  min-height: 40px;
+  border: 0;
+  border-right: var(--rejilla-w) solid var(--rejilla);
+  border-bottom: var(--rejilla-w) solid var(--rejilla);
+  font-size: 0.86rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.dock.plegada .dock-resumen {
+  display: contents;
+}
+.dock-resumen > * {
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+}
+.dock-resumen b {
+  border-right: var(--rejilla-w) solid var(--rejilla);
+  background: var(--amarillo);
+  font-weight: 600;
+}
+.dock.plegada .dock-plegar svg {
+  align-self: center;
+  margin: 0 12px 0 -2px;
+  rotate: 180deg;
+}
 /* el mes, cuando ese año no tiene la planilla del mes que se mira: al lado del año, para no agrandar la fila */
 .anio small {
   font-size: 0.62rem;
