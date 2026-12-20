@@ -848,33 +848,6 @@ button.fila[aria-pressed='true'] {
   filter: drop-shadow(0 1px 0 var(--ink));
   pointer-events: none;
 }
-/* fijada (con un clic o desde el buscador): un aro alrededor, para encontrarla entre miles */
-.marca-p.fija::before,
-.marca-p.fija::after {
-  content: '';
-  position: absolute;
-  left: calc(var(--d, 40px) / -2);
-  top: calc(var(--d, 40px) * -0.2);
-  width: var(--d, 40px);
-  height: var(--d, 40px);
-  border: 2.5px solid var(--ink);
-  border-radius: 50%;
-  box-shadow: 0 0 0 2px #fff, inset 0 0 0 2px #fff;
-}
-.marca-p.fija::before {
-  animation: latido 1.7s ease-out infinite;
-}
-@keyframes latido {
-  from {
-    transform: scale(1);
-    opacity: 0.9;
-  }
-  75%,
-  to {
-    transform: scale(1.9);
-    opacity: 0;
-  }
-}
 /* ---------- la figurita: frente con el retrato, dorso con la ficha técnica ---------- */
 .nota {
   --fig-w: 244px;
@@ -907,8 +880,21 @@ button.fila[aria-pressed='true'] {
     transform 0.6s cubic-bezier(0.3, 0.7, 0.2, 1),
     rotate 0.12s ease-out;
 }
-.nota.vuelta .fig-in {
-  transform: rotateY(180deg);
+/* media vuelta por cada clic, siempre hacia la izquierda (ver orientar en main.js) */
+.nota.fija .fig-in {
+  transform: rotateY(calc(var(--giros, 0) * -180deg));
+}
+/* al abrirse, la figurita entra girando un poco desde un costado, como si la pusieran sobre la mesa */
+.nota.entra .fig-in {
+  animation: entrar 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+}
+@keyframes entrar {
+  from {
+    opacity: 0;
+    translate: var(--entra-desde, 56px 0);
+    scale: 0.9;
+    rotate: 0 1 0 -32deg;
+  }
 }
 /* las dos caras en la misma celda: la figurita mide lo que mida la más alta */
 .fig-cara {
@@ -2020,6 +2006,9 @@ button.fila[aria-pressed='true'] {
     font-size: 1.6rem;
   }
   /* fijada, por encima de todo, del alto que le da main.js, y con una cruz para cerrarla */
+  .nota {
+    --entra-desde: 0 48px; /* en el teléfono, desde abajo */
+  }
   .nota.fija {
     z-index: 30;
   }
@@ -2069,12 +2058,11 @@ button.fila[aria-pressed='true'] {
   .btn {
     transition: none;
   }
-  .marca-p.fija::before {
-    display: none;
-  }
-  .fig-in {
+  .fig-in,
+  .nota.entra .fig-in {
     transition: none;
     rotate: none;
+    animation: none;
   }
   /* la esquina queda pegada: la figurita, entera */
   .nota.fija .fig-cara {

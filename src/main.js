@@ -795,8 +795,6 @@ async function main() {
   const nota = $('nota');
   const marca = $('marca');
   const cabeza = new THREE.Vector3();
-  const pies = new THREE.Vector3();
-  const pq = { x: 0, y: 0 };
   let elegido = -1;
   let fijada = false;
   let notaW = 0;
@@ -884,8 +882,14 @@ async function main() {
     }
   }
   /** Muestra el lado que toca; el otro queda fuera del teclado y del lector de pantalla. */
+  // Cada vuelta gira media vuelta más, siempre para el mismo lado: el borde derecho viene hacia
+  // adelante y cruza a la izquierda, como la esquina que se despega. (Ir y volver por el mismo
+  // camino haría que la vuelta de regreso girara al revés.)
+  let giros = 0;
   function orientar() {
     const atras = fijada && dorso;
+    if (atras !== (giros % 2 === 1)) giros++;
+    nota.style.setProperty('--giros', giros);
     nota.classList.toggle('vuelta', atras);
     const frente = nota.querySelector('.fig-frente');
     const reves = nota.querySelector('.fig-dorso');
@@ -936,7 +940,9 @@ async function main() {
     enderezar();
     nota.hidden = true;
     nota.setAttribute('aria-hidden', 'true');
-    nota.classList.remove('fija', 'vuelta');
+    nota.classList.remove('fija', 'vuelta', 'entra');
+    giros = 0;
+    nota.style.removeProperty('--giros');
     nota.style.removeProperty('--fig-w');
     nota.style.removeProperty('--fig-h');
     nota.style.removeProperty('--fig-zoom');
@@ -945,12 +951,20 @@ async function main() {
     elegido = -1;
     fijada = false;
   }
+  nota.addEventListener('animationend', (e) => {
+    if (e.animationName === 'entrar') nota.classList.remove('entra');
+  });
   const soltarPasajera = () => {
     ocultarNombre();
     if (!fijada) ocultarNota();
   };
   function fijar(i) {
-    if (i !== elegido || !fijada) dorso = false;
+    // una figurita nueva entra con una animación (no cuando se rehace la misma, p. ej. al llegar el desglose)
+    if (i !== elegido || !fijada) {
+      dorso = false;
+      giros = 0;
+      nota.classList.add('entra');
+    }
     elegido = i;
     fijada = true;
     marca.classList.add('fija');
@@ -1016,10 +1030,6 @@ async function main() {
     marca.hidden = !hay;
     marca.style.transform = `translate(${Math.round(pp.x)}px, ${Math.round(pp.y)}px)`;
     if (!fijada) return;
-    // el aro que la rodea mide lo que mide la persona en pantalla
-    stage.aPantalla(pies.copy(cabeza).setY(cabeza.y - 1.9), pq);
-    const aro = Math.round(Math.max(34, Math.hypot(pq.x - pp.x, pq.y - pp.y) * 1.7));
-    marca.style.setProperty('--d', `${aro}px`);
     if (chico()) {
       // en el teléfono, en el medio de la pantalla (ver medirFicha)
       nota.hidden = false;
