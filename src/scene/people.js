@@ -138,6 +138,29 @@ function peinar(N, { sexo, ingreso }) {
 }
 
 /**
+ * La cara: dos puntos por ojos y una boca recta, pintados en el frente de la cabeza (sin piezas de
+ * más). De lejos se borra: una cabeza de pocos pixeles con puntos adentro solo parpadea.
+ */
+const CARA_VERT = /* glsl */ `
+// el frente de la cabeza: la única cara de piel que mira hacia adelante tan afuera (el cuello y
+// los brazos quedan más atrás); los cuatro vértices tienen que dar lo mismo
+vCaraEs = aPaint > 0.5 && aPaint < 1.5 && normal.z > 0.5 && position.z > 0.12 ? 1.0 : 0.0;
+vCara = vec2(position.x, position.y - 1.51); // desde el medio de la cabeza`;
+const CARA_FRAG = /* glsl */ `
+if (vCaraEs > 0.5) {
+  vec2 p = vCara;
+  float px = max(fwidth(p.x), fwidth(p.y)); // metros por pixel
+  float ver = 1.0 - smoothstep(0.012, 0.03, px);
+  vec3 c = diffuseColor.rgb;
+  float grueso = max(0.004, 0.6 * px); // que no quede más fina que un pixel
+  float boca = (1.0 - smoothstep(grueso - px, grueso + px, abs(p.y + 0.078))) * (1.0 - smoothstep(0.03 - px, 0.03 + px, abs(p.x)));
+  c = mix(c, vec3(0.16, 0.035, 0.03), boca);
+  float ojo = 1.0 - smoothstep(-px, px, length(vec2(abs(p.x) - 0.064, p.y - 0.012) * vec2(1.0, 0.8)) - 0.016);
+  c = mix(c, vec3(0.02, 0.015, 0.013), ojo);
+  diffuseColor.rgb = mix(diffuseColor.rgb, c, ver);
+}`;
+
+/**
  * El material de los muñequitos: camiseta del color de la instancia, piel y pelo de cada persona,
  * y el gris para los que no son del grupo resaltado (uHi). Lo usan la cancha y el retrato.
  */
@@ -156,9 +179,12 @@ attribute vec3 aHair;
 attribute float aGroup;
 attribute float aStyle;
 uniform float uHi;
-uniform vec3 uDim;`,
+uniform vec3 uDim;
+varying vec2 vCara;
+varying float vCaraEs;`,
       )
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${PEINAR}`)
+      .replace('#include <fog_vertex>', `#include <fog_vertex>\n${CARA_VERT}`)
       .replace(
         '#include <color_vertex>',
         `#include <color_vertex>
@@ -171,6 +197,9 @@ uniform vec3 uDim;`,
   vColor.rgb = c;
 }`,
       );
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vCara;\nvarying float vCaraEs;')
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${CARA_FRAG}`);
   };
   return mat;
 }
