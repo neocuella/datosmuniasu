@@ -803,21 +803,28 @@ async function main() {
   let notaH = 0;
   let dorso = false;
   const retrato = crearRetrato();
-  // En el teléfono la figurita fijada va grande y en el medio, entre el panel de arriba y los
-  // controles de abajo, aunque tape a la persona: ahí importa más poder leerla. Tan ancha como entre
-  // (hasta 300px) y que no pase de alto ese hueco.
+  // En el teléfono la figurita fijada va grande y en el medio de la pantalla, aunque tape a la
+  // persona y parte del panel de arriba y de los controles de abajo: ahí importa más poder leerla.
+  // Tan ancha como entre (hasta 360px) y que no pase del alto de la pantalla; arriba queda lugar
+  // para la cruz, que asoma por la esquina.
   const zona = { arriba: 8, abajo: 0 };
   function medirFicha() {
     if (!chico() || !fijada) {
       nota.style.removeProperty('--fig-w');
+      nota.style.removeProperty('--fig-h');
+      nota.style.removeProperty('--fig-zoom');
       return;
     }
-    const panel = $('panel');
-    const dock = $('dock');
-    zona.arriba = panel.hidden ? 8 : panel.getBoundingClientRect().bottom;
-    zona.abajo = dock.hidden ? window.innerHeight - 8 : dock.getBoundingClientRect().top;
-    const w = Math.floor(Math.min(300, window.innerWidth - 40, (zona.abajo - zona.arriba - 24) / 1.42));
-    nota.style.setProperty('--fig-w', `${Math.max(204, w)}px`);
+    zona.arriba = 24;
+    zona.abajo = window.innerHeight - 12;
+    const alto = zona.abajo - zona.arriba;
+    const w = Math.max(204, Math.floor(Math.min(360, window.innerWidth - 40, alto / 1.42)));
+    // es la figurita de la compu (244px de ancho) agrandada entera, letra incluida
+    const k = w / 244;
+    nota.style.setProperty('--fig-w', '244px');
+    nota.style.setProperty('--fig-zoom', k.toFixed(4));
+    // y más alta que de costumbre si hay lugar: lo que sobra va al dibujo
+    nota.style.setProperty('--fig-h', `${Math.floor(Math.min(alto, w * 1.62) / k)}px`);
   }
   /** Arma la figurita de `i` (con dorso si está fijada) y la mide. */
   function llenar(i) {
@@ -931,12 +938,15 @@ async function main() {
     nota.setAttribute('aria-hidden', 'true');
     nota.classList.remove('fija', 'vuelta');
     nota.style.removeProperty('--fig-w');
+    nota.style.removeProperty('--fig-h');
+    nota.style.removeProperty('--fig-zoom');
     marca.hidden = true;
     marca.classList.remove('fija');
     elegido = -1;
     fijada = false;
   }
   const soltarPasajera = () => {
+    ocultarNombre();
     if (!fijada) ocultarNota();
   };
   function fijar(i) {
@@ -1011,26 +1021,24 @@ async function main() {
     const aro = Math.round(Math.max(34, Math.hypot(pq.x - pp.x, pq.y - pp.y) * 1.7));
     marca.style.setProperty('--d', `${aro}px`);
     if (chico()) {
-      // en el teléfono, en el medio del hueco entre el panel y los controles (ver medirFicha)
+      // en el teléfono, en el medio de la pantalla (ver medirFicha)
       nota.hidden = false;
       const x = (ancho - notaW) / 2;
       const y = Math.max(8, zona.arriba + (zona.abajo - zona.arriba - notaH) / 2);
       nota.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
       return;
     }
-    nota.hidden = !hay;
-    // al costado de la persona, sin taparla ni salirse de la pantalla
-    const sep = aro / 2 + 12;
-    let x = pp.x + sep;
-    if (x + notaW > ancho - 8) x = pp.x - notaW - sep;
-    let y = Math.min(Math.max(pp.y - notaH * 0.3, 8), Math.max(8, alto - notaH - 8));
-    if (x < 8) {
-      // pantalla angosta, no entra a los costados: va abajo del aro (o arriba, si abajo no hay lugar)
-      x = Math.min(Math.max(pp.x - notaW / 2, 8), ancho - notaW - 8);
-      y = pp.y + aro * 0.8 + 12;
-      if (y + notaH > alto - 8) y = Math.max(8, pp.y - aro * 0.2 - 26 - notaH);
-    }
-    nota.style.transform = `translate(${Math.round(Math.max(8, x))}px, ${Math.round(y)}px)`;
+    // en la compu, siempre en el mismo lugar: a la derecha, a media altura, al lado de los botones del
+    // mapa y arriba de los controles de abajo (aunque tape a la persona, si está ahí)
+    nota.hidden = false;
+    const nav = $('nav');
+    const dock = $('dock');
+    const panel = $('panel');
+    const der = nav.hidden ? ancho - 16 : nav.getBoundingClientRect().left - 16;
+    const x = Math.max(panel.hidden ? 16 : panel.getBoundingClientRect().right + 16, der - notaW);
+    const abajo = dock.hidden ? alto - 16 : dock.getBoundingClientRect().top - 16;
+    const y = Math.max(16, 16 + (abajo - 16 - notaH) / 2);
+    nota.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   });
   /** "SANCHEZ CARBALLO, CESAR RICARDO" → ["SANCHEZ CARBALLO", "Cesar Ricardo"] */
   function partirNombre(n) {
@@ -1155,23 +1163,44 @@ ${comp ? `<div class="nota-des"><p class="des-t">Cuánto cambió</p>${comp}</div
     const rayo = stage.rayo(e.clientX - r.left, e.clientY - r.top);
     return gente.tocar(rayo.origin, rayo.direction);
   }
+  // Con el mouse encima de alguien, un cartelito con su nombre al lado del puntero (y el aro, si no
+  // hay una figurita abierta); con un clic se abre su figurita. Es el mismo cartelito de la tabla.
+  let nombreDe = -1;
+  function ocultarNombre() {
+    if (nombreDe < 0) return;
+    nombreDe = -1;
+    if (!tipDe) tip.hidden = true;
+    canvas.style.cursor = '';
+  }
   function asomar(e) {
-    if (!E.adentro || !actual || fijada) return;
+    if (!E.adentro || !actual) return;
     const i = tocarEn(e);
-    if (i < 0) return ocultarNota();
-    if (i !== elegido || nota.hidden) {
+    if (i < 0) {
+      ocultarNombre();
+      if (!fijada) ocultarNota();
+      return;
+    }
+    if (!fijada && i !== elegido) {
+      // solo el aro, sin la figurita
       elegido = i;
-      llenar(i);
       stage.pedir();
     }
-    const r = canvas.getBoundingClientRect();
-    const w = notaW;
-    const h = notaH;
-    let x = e.clientX - r.left + 16;
-    let y = e.clientY - r.top + 16;
-    if (x + w > r.width - 8) x = e.clientX - r.left - w - 16;
-    if (y + h > r.height - 8) y = Math.max(8, e.clientY - r.top - h - 16);
-    nota.style.transform = `translate(${Math.round(Math.max(8, x))}px, ${Math.round(y)}px)`;
+    if (i !== nombreDe) {
+      const [apellidos, nombres] = partirNombre(d.nombres[i]);
+      tipDe = null;
+      tip.replaceChildren(Object.assign(document.createElement('b'), { textContent: nombrePropio(`${nombres} ${apellidos}`.trim()) }));
+      tip.hidden = false;
+      tip.dataset.lado = 'puntero';
+      nombreDe = i;
+      canvas.style.cursor = 'pointer';
+    }
+    const w = tip.offsetWidth;
+    const h = tip.offsetHeight;
+    let x = e.clientX + 14;
+    let y = e.clientY + 18;
+    if (x + w > window.innerWidth - 8) x = e.clientX - w - 14;
+    if (y + h > window.innerHeight - 8) y = e.clientY - h - 12;
+    tip.style.transform = `translate(${Math.round(Math.max(8, x))}px, ${Math.round(Math.max(8, y))}px)`;
   }
   let enCola = null;
   let apoyo = null;
@@ -1194,6 +1223,7 @@ ${comp ? `<div class="nota-des"><p class="des-t">Cuánto cambió</p>${comp}</div
     // un clic sin arrastrar: fija la ficha de esa persona, o la suelta si no tocó a nadie
     if (apoyo && E.adentro && actual && Math.hypot(e.clientX - apoyo.x, e.clientY - apoyo.y) < 6) {
       const i = tocarEn(e);
+      ocultarNombre();
       if (i >= 0) fijar(i);
       else ocultarNota();
     }

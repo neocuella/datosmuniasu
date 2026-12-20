@@ -1374,16 +1374,16 @@ button.fila[aria-pressed='true'] {
     --sombra: 0;
   }
 }
-/* la cruz para cerrar la figurita: solo en el teléfono, donde la figurita tapa la cancha */
+/* la cruz para cerrar la figurita fijada, asomada por la esquina de arriba a la derecha */
 .fig-cerrar {
   display: none;
   place-items: center;
   position: absolute;
-  top: -14px;
-  right: -14px;
+  top: -12px;
+  right: -12px;
   z-index: 6;
-  width: 40px;
-  height: 40px;
+  width: 34px;
+  height: 34px;
   padding: 0;
   background: var(--ink);
   color: #fff;
@@ -1401,6 +1401,18 @@ button.fila[aria-pressed='true'] {
 .fig-cerrar:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+.nota.fija .fig-cerrar {
+  display: grid;
+}
+/* lo que queda en esa esquina, corrido para que la cruz no lo tape (en el teléfono la cruz no se
+   agranda con la figurita: el lugar que se le deja se mide en la pantalla) */
+.nota.fija .fig-nom {
+  right: calc(30px / var(--fig-zoom, 1));
+}
+.nota.fija .fig-dt {
+  padding-right: calc(28px / var(--fig-zoom, 1));
+  white-space: nowrap;
 }
 /* el botón de dar vuelta (para el teclado y el lector de pantalla) ocupa esa esquina, sin verse */
 .fig-btn {
@@ -2007,19 +2019,25 @@ button.fila[aria-pressed='true'] {
   .nota:not(.fija) .fig-nom .ap {
     font-size: 1.6rem;
   }
-  /* fijada, por encima de los botones del mapa, y con una cruz para cerrarla */
+  /* fijada, por encima de todo, del alto que le da main.js, y con una cruz para cerrarla */
   .nota.fija {
     z-index: 30;
   }
-  .nota.fija .fig-cerrar {
-    display: grid;
+  .nota.fija {
+    width: calc(var(--fig-w) * var(--fig-zoom, 1));
   }
-  /* lo que queda en la esquina de arriba a la derecha, corrido para que la cruz no lo tape */
-  .nota.fija .fig-nom {
-    right: 30px;
+  .nota.fija .fig-in {
+    zoom: var(--fig-zoom, 1);
   }
-  .nota.fija .fig-dt {
-    padding-right: 30px;
+  .nota.fija .fig-cara {
+    min-height: var(--fig-h, calc(var(--fig-w) * 1.4));
+  }
+  /* la cruz, más grande para el dedo */
+  .fig-cerrar {
+    top: -14px;
+    right: -14px;
+    width: 40px;
+    height: 40px;
   }
   /* mientras está abierta, los botones del mapa se esconden: no hay lugar al costado */
   .app:has(.nota.fija:not([hidden])) .nav {
