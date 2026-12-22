@@ -20,6 +20,8 @@ const $ = (id) => document.getElementById(id);
 const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const liviano = matchMedia('(pointer: coarse)').matches || (navigator.hardwareConcurrency || 8) <= 4;
 const chico = () => window.innerWidth < 900;
+/** Píxeles por metro (lo más cerca que puede estar alguien) desde los que la gente va con todas sus cajas: de ida y de vuelta, para que no titile en el límite. */
+const DETALLE = { lejos: 20, cerca: 26 };
 const REMERA =
   '<svg class="remera" viewBox="0 0 24 22" aria-hidden="true"><path d="M8 1 1 5l2.5 5L6 8.8V21h12V8.8l2.5 1.2L23 5l-7-4c-1 2.4-7 2.4-8 0Z"/></svg>';
 
@@ -91,6 +93,24 @@ async function main() {
     personas: { sexo: d.sexo, ingreso: d.ingreso },
   });
   stage.alTick((t) => gente.tick(t));
+  // de lejos, la gente con menos cajas: se mide con lo más cerca de la cámara que puede haber alguien
+  // (la caja del estadio), así los de adelante nunca se ven simplificados
+  const zonaGente = new THREE.Box3(new THREE.Vector3(-est.mesa.semiX, 0, -est.mesa.semiZ), new THREE.Vector3(est.mesa.semiX, 30, est.mesa.semiZ));
+  const masCerca = new THREE.Vector3();
+  let detalle = true;
+  stage.alTick(() => {
+    const cam = stage.camera.position;
+    const px = stage.pxPorMetro(Math.max(1, zonaGente.clampPoint(cam, masCerca).distanceTo(cam)));
+    const quiere = px > (detalle ? DETALLE.lejos : DETALLE.cerca);
+    if (quiere !== detalle) {
+      detalle = quiere;
+      gente.detalle(quiere);
+      stage.pedir();
+    }
+    return false;
+  });
+  // con la calidad mínima, la gente no hace sombra (ver stage.js)
+  stage.calidad.alCambiar((n) => n >= 3 && gente.sombras(false));
   await barrio;
   try {
     await stage.precompilar();

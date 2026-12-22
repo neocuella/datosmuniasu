@@ -66,6 +66,23 @@ export function figura() {
 }
 
 /**
+ * El muñeco de lejos, cuando cada uno ocupa pocos píxeles: siete cajas en vez de veinte (piernas,
+ * torso con los brazos, cabeza con el cuello, el pelo de arriba y, para el pelo largo, los costados y
+ * la espalda), con las mismas pinturas, así el shader lo peina y lo pinta igual. Ver detalle().
+ */
+export function figuraLejos() {
+  return mergeGeometries([
+    caja(0.36, 0.66, 0.22, 0, 0.33, 0, 2),
+    caja(0.52, 0.6, 0.28, 0, 0.96, 0, 0),
+    caja(0.32, 0.42, 0.3, 0, 1.45, 0, 1),
+    caja(0.36, 0.13, 0.34, 0, 1.7, -0.01, 3),
+    caja(0.06, 0.5, 0.38, -0.19, 1.51, -0.01, 4),
+    caja(0.06, 0.5, 0.38, 0.19, 1.51, -0.01, 4),
+    caja(0.42, 0.71, 0.05, 0, 1.405, -0.185, 5),
+  ]);
+}
+
+/**
  * Lo que cada peinado hace con las piezas de pelo, dentro del vertex shader: las que no usa se
  * achican hasta un punto adentro de la cabeza, y el pelo de arriba se afina (rapado) o baja a
  * una corona alrededor de la nuca (pelado). Lo usan el material y el de las sombras.
@@ -252,6 +269,9 @@ export function createPeople(scene, N, { tuneles, sombras = true, sombraAparte =
   geo.setAttribute('aHair', gPelo);
   geo.setAttribute('aStyle', gEstilo);
   geo.setAttribute('aGroup', gGrupo);
+  // de lejos, el mismo muñequito con menos cajas, con los mismos datos de cada uno
+  const geoLejos = figuraLejos();
+  for (const [k, a] of [['aSkin', gPiel], ['aHair', gPelo], ['aStyle', gEstilo], ['aGroup', gGrupo]]) geoLejos.setAttribute(k, a);
 
   const uHi = { value: -1 };
   const uDim = { value: new THREE.Color('#b4b8bf') }; // gris medio: sobre él resaltan tanto el blanco como los colores
@@ -519,6 +539,15 @@ export function createPeople(scene, N, { tuneles, sombras = true, sombraAparte =
     irA,
     tick,
     tocar,
+    /** De cerca, el muñeco entero; de lejos, el de pocas cajas (ver main.js). */
+    detalle(cerca) {
+      mesh.geometry = cerca ? geo : geoLejos;
+    },
+    /** Si la gente hace sombra (la calidad mínima se la saca). */
+    sombras(si) {
+      if (sombraDe) sombraDe.castShadow = si;
+      else if (!si) mesh.castShadow = false;
+    },
     /** Lo que hace falta para dibujar a esa persona sola: piel, pelo, peinado y la camiseta de ahora. */
     retrato(i) {
       return {

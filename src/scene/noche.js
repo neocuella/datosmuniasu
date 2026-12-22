@@ -269,6 +269,7 @@ export function crearNoche(stage, focos, { liviano = false, quieto = false } = {
   let farolas = []; // las luces de verdad de los faroles de cerca del estadio
   let caida = null; // el reloj de la caída del barrio: cada farola alumbra recién cuando su farol cayó
   let caidaAntes = null;
+  let aliviada = false; // con la calidad baja: sin farolas y con menos sombras (ver stage.js)
 
   /** Prende o apaga luces enteras (eso recompila): solo en las puntas del pasaje. */
   function luces() {
@@ -278,7 +279,7 @@ export function crearNoche(stage, focos, { liviano = false, quieto = false } = {
       r.brillo.visible = hay;
     }
     for (const s of relleno) s.visible = hay;
-    for (const f of farolas) f.visible = hay;
+    for (const f of farolas) f.visible = hay && !aliviada;
     if (faroles) for (const m of faroles.luces) m.visible = hay;
     sol.visible = t < 1;
     stage.tono(hay ? THREE.NeutralToneMapping : THREE.NoToneMapping);
@@ -323,6 +324,28 @@ export function crearNoche(stage, focos, { liviano = false, quieto = false } = {
       for (const f of farolas) f.intensity = v >= f.userData.prende && r >= f.userData.llega ? FAROL_LUZ.intensidad : 0;
     }
   }
+
+  // con la calidad baja, sin las luces de verdad de los faroles (queda su mapa de luz), el relleno sin
+  // sombra (se corta antes de pasar las tribunas) y las sombras de las torres más gruesas; con la
+  // mínima, la noche de los teléfonos: tampoco las torres hacen sombra
+  stage.calidad.alCambiar((n) => {
+    if (n >= 2 && !aliviada) {
+      aliviada = true;
+      for (const r of reflectores) {
+        r.s.shadow.mapSize.setScalar(1024);
+        r.s.shadow.map?.dispose();
+        r.s.shadow.map = null;
+      }
+      for (const s of relleno) {
+        s.castShadow = false;
+        s.distance = RELLENO.corte;
+      }
+      for (const f of farolas) f.visible = false;
+    }
+    if (n >= 3) for (const r of reflectores) r.s.castShadow = false;
+    renderer.shadowMap.needsUpdate = true;
+    stage.pedir();
+  });
 
   stage.alTick((ahora) => {
     // mientras caen las casas (ver armado.js), las farolas se prenden cuando llega su farol
@@ -433,7 +456,7 @@ export function crearNoche(stage, focos, { liviano = false, quieto = false } = {
         f.position.copy(punto);
         f.userData.prende = prende;
         f.userData.llega = llega;
-        f.visible = t > 0;
+        f.visible = t > 0 && !aliviada;
         scene.add(f);
         return f;
       });

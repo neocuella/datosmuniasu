@@ -7,6 +7,23 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { FONDO } from './barrio.js';
 import { SOMBRA_GENTE } from './people.js';
 
+/**
+ * La calidad, en cuatro escalones. Arranca en la más alta y, si los cuadros tardan (una compu con
+ * poca placa de video), baja de a uno: media, menos resolución, menos suavizado de bordes y un
+ * desenfoque más barato; baja, además, de noche sin las luces de verdad de los faroles y con menos
+ * sombras (solo las de las torres, más gruesas); mínima, sin sombras de noche ni de la gente (como en
+ * los teléfonos). Lo de la noche y la gente lo hacen noche.js y main.js, con `calidad.alCambiar`.
+ * No vuelve a subir sola. Con ?calidad=alta, media, baja o minima en la dirección queda fija, para probar.
+ */
+const CALIDAD = [
+  { nombre: 'alta', escala: 1, minimo: 1, muestras: 4, taps: 28 },
+  { nombre: 'media', escala: 0.75, minimo: 1, muestras: 2, taps: 14 },
+  { nombre: 'baja', escala: 0.5, minimo: 0.8, muestras: 0, taps: 8 },
+  { nombre: 'minima', escala: 0.5, minimo: 0.8, muestras: 0, taps: 8 },
+];
+/** Cuántos cuadros seguidos mira, desde cuántos ms por cuadro (la mediana) baja, y cuántos deja pasar después de un cambio. */
+const VIGILAR = { cuadros: 90, lento: 25, descanso: 40 };
+
 const CIELO = FONDO; // el barrio se funde en este color: no hay cielo, hay papel
 const FOV = 20;
 
@@ -54,7 +71,8 @@ void main() {
 
 export function createStage(canvas, { liviano = false, quieto = false } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-  const dpr = Math.min(window.devicePixelRatio || 1, liviano ? 1.5 : 2);
+  const DPR = Math.min(window.devicePixelRatio || 1, liviano ? 1.5 : 2);
+  let dpr = DPR; // baja con la calidad
   renderer.setPixelRatio(dpr);
   renderer.shadowMap.enabled = true;
   // Safari (iPhone, iPad y Mac) falla con PCFShadowMap: toma todo como en sombra y el estadio de día
@@ -176,6 +194,61 @@ export function createStage(canvas, { liviano = false, quieto = false } = {}) {
   }
   new ResizeObserver(medir).observe(canvas);
 
+  // --- la calidad (ver CALIDAD)
+  const fija = CALIDAD.findIndex((c) => c.nombre === new URLSearchParams(location.search).get('calidad'));
+  const auto = fija < 0;
+  let nivel = 0;
+  const oyentes = [];
+  function ponerCalidad(n) {
+    nivel = n;
+    const c = CALIDAD[n];
+    dpr = Math.max(Math.min(c.minimo, DPR), DPR * c.escala);
+    renderer.setPixelRatio(dpr);
+    if (rt.samples !== c.muestras) {
+      rt.samples = c.muestras;
+      rt.dispose(); // se vuelve a armar, con las muestras nuevas, al dibujar
+    }
+    post.defines.TAPS = Math.min(c.taps, liviano ? 14 : 28);
+    post.needsUpdate = true;
+    if (n >= 2 && sol.shadow.mapSize.x > 2048) {
+      sol.shadow.mapSize.setScalar(2048);
+      sol.shadow.map?.dispose();
+      sol.shadow.map = null;
+    }
+    medir();
+    renderer.shadowMap.needsUpdate = true;
+    for (const f of oyentes) f(n);
+  }
+  if (fija > 0) ponerCalidad(fija);
+
+  // mira cuánto tarda cada cuadro, solo entre cuadros dibujados seguidos (la maqueta quieta no se dibuja)
+  const tiempos = [];
+  let saltar = VIGILAR.descanso; // al principio se compilan cosas: esos cuadros no cuentan
+  let medianaAntes = 0;
+  let rendida = false; // si bajar no hizo más rápidos los cuadros, no es la placa de video: no baja más
+  function vigilar(ms) {
+    if (ms > 250) return; // la pestaña estuvo escondida
+    if (saltar > 0) {
+      saltar--;
+      return;
+    }
+    tiempos.push(ms);
+    if (tiempos.length < VIGILAR.cuadros) return;
+    tiempos.sort((x, y) => x - y);
+    const mediana = tiempos[tiempos.length >> 1];
+    tiempos.length = 0;
+    if (mediana <= VIGILAR.lento) return;
+    // lo que tarda no depende de cuánto se dibuja (la compu, o el navegador que ahorra batería y
+    // dibuja a 30 cuadros por segundo): bajar más solo empeora cómo se ve
+    if (medianaAntes && mediana > medianaAntes * 0.9) {
+      rendida = true;
+      return;
+    }
+    medianaAntes = mediana;
+    ponerCalidad(nivel + 1);
+    saltar = VIGILAR.descanso;
+  }
+
   /** Dónde poner la cámara para que entre una caja de w × d × h metros vista con esa elevación. */
   function encuadre({ w, d, h = 0, elev, az = 0, centro = [0, 0, 0], aire = 1.08 }) {
     const fw = Math.max(120, W - libre.izq - libre.der);
@@ -231,9 +304,14 @@ export function createStage(canvas, { liviano = false, quieto = false } = {}) {
   const alTick = [];
   const mezcla = (a, b, t) => a + (b - a) * t;
 
+  let previo = 0;
+  let dibujoPrevio = false;
   function cuadro(ahora) {
     requestAnimationFrame(cuadro);
-    dibujar(ahora);
+    const dibujo = dibujar(ahora);
+    if (auto && !rendida && dibujo && dibujoPrevio && nivel < CALIDAD.length - 1) vigilar(ahora - previo);
+    previo = ahora;
+    dibujoPrevio = dibujo;
   }
 
   function dibujar(ahora) {
@@ -255,7 +333,7 @@ export function createStage(canvas, { liviano = false, quieto = false } = {}) {
     } else if (controls.update()) {
       vivo = true;
     }
-    if (!vivo && !sucio) return;
+    if (!vivo && !sucio) return false;
     sucio = false;
 
     // foco donde mira la cámara; de cerca casi no se desenfoca, para poder mirar a la gente
@@ -272,6 +350,7 @@ export function createStage(canvas, { liviano = false, quieto = false } = {}) {
     renderer.setRenderTarget(null);
     renderer.render(postScene, postCam);
     for (const f of alRender) f(camera, W, H);
+    return true;
   }
 
   const rayo = new THREE.Raycaster();
@@ -285,6 +364,20 @@ export function createStage(canvas, { liviano = false, quieto = false } = {}) {
     /** Las luces del día, para que la noche las cambie (ver noche.js). */
     luces: { cielo, sol },
     aniso: Math.min(8, renderer.capabilities.getMaxAnisotropy()),
+    /** La calidad: `nivel` (0 alta, 1 media, 2 baja, 3 mínima) y `alCambiar(f)`, que llama a f(nivel) ya si no es la alta. */
+    calidad: {
+      get nivel() {
+        return nivel;
+      },
+      get nombre() {
+        return CALIDAD[nivel].nombre;
+      },
+      alCambiar(f) {
+        oyentes.push(f);
+        if (nivel) f(nivel);
+      },
+      poner: ponerCalidad,
+    },
     empezar() {
       medir();
       requestAnimationFrame(cuadro);
